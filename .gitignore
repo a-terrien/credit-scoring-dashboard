@@ -1,0 +1,60 @@
+data
+notebooks
+dashboard
+
+# données locales Kaggle (gros fichiers)
+*.zip
+*.csv
+application_*.csv
+bureau*.csv
+credit_card_balance*.csv
+installments_payments*.csv
+POS_CASH_balance*.csv
+previous_application*.csv
+data_raw/
+data
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.eggs/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Données locales volumineuses / brutes (ex: Kaggle)
+data_raw/
+*.zip
+application_*.csv
+bureau*.csv
+credit_card_balance*.csv
+installments_payments*.csv
+POS_CASH_balance*.csv
+previous_application*.csv
+
+# Docker / Compose (locaux)
+.env
+.env.*         # gardez un .env.example versionné à la place
+docker-data/   # si tu montes des volumes dans un dossier local
+volumes/       # idem
+# optionnel : ton override de dev uniquement local
+docker-compose.override.yml
+
+# Reverse proxy / Caddy (si tu en utilises)
+caddy-data/
+acme.json
