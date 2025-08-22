@@ -6,6 +6,11 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Credit Scoring API")
     app.include_router(meta.router)
     app.include_router(clients.router)
+
+    @app.get("/")
+    def root():
+        return {"message": "Credit Scoring API – see /docs and /api/health"}
+
     return app
 
 # instancie une seule fois
