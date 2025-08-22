@@ -58,3 +58,10 @@ docker-compose.override.yml
 # Reverse proxy / Caddy (si tu en utilises)
 caddy-data/
 acme.json
+
+
+
+!src/credit_scoring/data/
+!src/credit_scoring/data/**
+!src/credit_scoring/dashboard/
+!src/credit_scoring/dashboard/**

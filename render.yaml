@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: credit-api
+    env: docker
+    dockerfilePath: infra/Dockerfile.api
+    plan: free
+    healthCheckPath: /api/health
+
+  - type: web
+    name: credit-dash
+    env: docker
+    dockerfilePath: infra/Dockerfile.dash
+    plan: free
+    envVars:
+      - key: API_BASE_URL
+        value: https://REPLACE_ME.onrender.com/api

@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from .routers import clients, meta
 
 def create_app() -> FastAPI:
@@ -7,4 +8,13 @@ def create_app() -> FastAPI:
     app.include_router(clients.router)
     return app
 
+# instancie une seule fois
 app = create_app()
+
+# CORS (ouvre aux origines nécessaires)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # en prod, "https://scoring-score-dashboard.onrender.com"
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
