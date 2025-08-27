@@ -40,7 +40,7 @@ async def test_scoring_calls_service_and_maps_success(monkeypatch):
         pytest.skip("httpx not installed yet; skip")
 
     payload = {"age": 30, "income": 40000.0, "sector": "tech"}
-    candidates = ["/score", "/api/score", 
+    candidates = ["/score", "/api/score",
                   "/clients/score", "/scoring"]
 
     async with AsyncClient(app=fastapi_app, base_url="http://test") as ac:
