@@ -31,12 +31,14 @@ def fetch_clients_df(risque: str = "tous") -> pd.DataFrame:
     df = pd.DataFrame(resp.json())
 
     if risque != "tous":
+
         def niveau(s: int) -> str:
             if s >= 750:
                 return "faible"
             if s >= 650:
                 return "moyen"
             return "eleve"
+
         df = df[df["Score"].apply(lambda s: niveau(s) == risque)]
     return df
 
@@ -54,74 +56,101 @@ def fetch_client(cid: str) -> dict:
 def create_dash_app() -> dash.Dash:
     app = dash.Dash(__name__, title=TITLE)
 
-    # Layout initial (pas d’appel API au moment de l’import — évite les timeouts au cold start)
-    app.layout = html.Div([
-        html.H1(TITLE, style={"fontSize": "28px"}),
-
-        # Déclenche un bootstrap une fois après le rendu de la page
-        dcc.Interval(id="init", interval=300, n_intervals=0, max_intervals=1),
-
-        html.Div(
-            style={
-                "display": "grid",
-                "gridTemplateColumns": "1fr 1fr",
-                "gap": "12px",
-                "alignItems": "end",
-                "marginBottom": "16px",
-            },
-            children=[
-                html.Div([
-                    html.Label("Client", htmlFor="client-dd"),
-                    dcc.Dropdown(
-                        id="client-dd",
-                        options=[],
-                        value=None,
-                        clearable=False,
-                        placeholder="Chargement des clients…",
+    # Layout initial (pas d’appel API au moment de l’import
+    # — évite les timeouts au cold start)
+    app.layout = html.Div(
+        [
+            html.H1(TITLE, style={"fontSize": "28px"}),
+            # Déclenche un bootstrap une fois après le rendu de la page
+            dcc.Interval(id="init", interval=300,
+                         n_intervals=0, max_intervals=1),
+            html.Div(
+                style={
+                    "display": "grid",
+                    "gridTemplateColumns": "1fr 1fr",
+                    "gap": "12px",
+                    "alignItems": "end",
+                    "marginBottom": "16px",
+                },
+                children=[
+                    html.Div(
+                        [
+                            html.Label("Client", htmlFor="client-dd"),
+                            dcc.Dropdown(
+                                id="client-dd",
+                                options=[],
+                                value=None,
+                                clearable=False,
+                                placeholder="Chargement des clients…",
+                            ),
+                        ]
                     ),
-                ]),
-                html.Div([
-                    html.Label("Filtrer par risque", htmlFor="risque-radio"),
-                    dcc.RadioItems(
-                        id="risque-radio",
-                        options=[
-                            {"label": "Tous", "value": "tous"},
-                            {"label": "Risque faible", "value": "faible"},
-                            {"label": "Risque moyen", "value": "moyen"},
-                            {"label": "Risque élevé", "value": "eleve"},
-                        ],
-                        value="tous",
-                        inline=True,
+                    html.Div(
+                        [
+                            html.Label("Filtrer par risque",
+                                       htmlFor="risque-radio"),
+                            dcc.RadioItems(
+                                id="risque-radio",
+                                options=[
+                                    {"label": "Tous",
+                                     "value": "tous"},
+                                    {"label": "Risque faible",
+                                     "value": "faible"},
+                                    {"label": "Risque moyen",
+                                     "value": "moyen"},
+                                    {"label": "Risque élevé",
+                                     "value": "eleve"},
+                                ],
+                                value="tous",
+                                inline=True,
+                            ),
+                        ]
                     ),
-                ]),
-            ],
-        ),
-
-        html.Div(
-            style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "16px"},
-            children=[
-                html.Div([
-                    html.H2("Score crédit (jauge)"),
-                    dcc.Graph(id="gauge", config={"displaylogo": False, "responsive": True},
-                              style={"height": "380px"}),
-                    html.Div(id="gauge-desc", role="note"),
-                ]),
-                html.Div([
-                    html.H2("Facteurs"),
-                    dcc.Graph(id="bar-facteurs", config={"displaylogo": False, "responsive": True},
-                              style={"height": "380px"}),
-                    html.Div(id="facteurs-desc", role="note"),
-                ]),
-            ],
-        ),
-
-        html.H2("Comparaison des clients"),
-        dcc.Graph(id="scatter-comparaison", config={"displaylogo": False, "responsive": True},
-                  style={"height": "360px"}),
-
-        html.H2("Détails du client sélectionné"),
-        dash_table.DataTable(id="table-client", page_size=5),
-    ])
+                ],
+            ),
+            html.Div(
+                style={
+                    "display": "grid",
+                    "gridTemplateColumns": "1fr 1fr",
+                    "gap": "16px",
+                },
+                children=[
+                    html.Div(
+                        [
+                            html.H2("Score crédit (jauge)"),
+                            dcc.Graph(
+                                id="gauge",
+                                config={"displaylogo": False,
+                                        "responsive": True},
+                                style={"height": "380px"},
+                            ),
+                            html.Div(id="gauge-desc", role="note"),
+                        ]
+                    ),
+                    html.Div(
+                        [
+                            html.H2("Facteurs"),
+                            dcc.Graph(
+                                id="bar-facteurs",
+                                config={"displaylogo": False,
+                                        "responsive": True},
+                                style={"height": "380px"},
+                            ),
+                            html.Div(id="facteurs-desc", role="note"),
+                        ]
+                    ),
+                ],
+            ),
+            html.H2("Comparaison des clients"),
+            dcc.Graph(
+                id="scatter-comparaison",
+                config={"displaylogo": False, "responsive": True},
+                style={"height": "360px"},
+            ),
+            html.H2("Détails du client sélectionné"),
+            dash_table.DataTable(id="table-client", page_size=5),
+        ]
+    )
 
     # -------- Bootstrap : peupler le dropdown une fois la page montée --------
     @app.callback(
@@ -138,8 +167,10 @@ def create_dash_app() -> dash.Dash:
             # API encore froide / indispo → laisser vide
             return [], None
 
-        options = [{"label": f"{r['Client']} ({r['ID']})", "value": r["ID"]}
-                   for r in df.to_dict("records")]
+        options = [
+            {"label": f"{r['Client']} ({r['ID']})", "value": r["ID"]}
+            for r in df.to_dict("records")
+        ]
         value = options[0]["value"] if options else None
         return options, value
 
@@ -176,19 +207,29 @@ def create_dash_app() -> dash.Dash:
         data = row.to_dict("records")
 
         # Descriptions textuelles (accessibilité)
-        niv = "faible" if current["score"] >= 750 else ("moyen" if current["score"] >= 650 else "élevé")
+        niv = (
+            "faible"
+            if current["score"] >= 750
+            else ("moyen" if current["score"] >= 650 else "élevé")
+        )
         desc_gauge = (
             f"Score de crédit : {current['score']} (risque {niv}). "
             "Zones : 300-650 élevé, 650-750 moyen, 750-900 faible."
         )
         feats = current["features"]
-        top_pos = sorted([(k, v) for k, v in feats.items() if v > 0], key=lambda x: -x[1])[:2]
-        top_neg = sorted([(k, v) for k, v in feats.items() if v < 0], key=lambda x: x[1])[:2]
+        top_pos = sorted(
+            [(k, v) for k, v in feats.items() if v > 0], key=lambda x: -x[1]
+        )[:2]
+        top_neg = sorted(
+            [(k, v) for k, v in feats.items() if v < 0], key=lambda x: x[1]
+        )[:2]
         desc_facteurs = (
-            "Principaux facteurs favorables : " +
-            ", ".join([f"{k} ({v:+} pts)" for k, v in top_pos]) + ". "
-            "Principaux facteurs défavorables : " +
-            ", ".join([f"{k} ({v:+} pts)" for k, v in top_neg]) + "."
+            "Principaux facteurs favorables : "
+            + ", ".join([f"{k} ({v:+} pts)" for k, v in top_pos])
+            + ". "
+            "Principaux facteurs défavorables : "
+            + ", ".join([f"{k} ({v:+} pts)" for k, v in top_neg])
+            + "."
         )
 
         return gauge, bar, scatter, data, columns, desc_gauge, desc_facteurs
