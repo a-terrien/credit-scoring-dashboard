@@ -12,7 +12,7 @@ def build_bar_facteurs(features: dict):
         labels={"value": "Impact (points)", "index": "Facteur"},
         text=series.apply(lambda v: f"{v:+}"),
     )
-    fig.update_traces(textposition="outside", cliponaxis=False, 
+    fig.update_traces(textposition="outside", cliponaxis=False,
                       marker_color="#124191")
     fig.update_layout(
         margin=dict(l=20, r=20, t=10, b=20),
