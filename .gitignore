@@ -65,3 +65,5 @@ acme.json
 !src/credit_scoring/data/**
 !src/credit_scoring/dashboard/
 !src/credit_scoring/dashboard/**
+!tests/dashboard/**
+!tests/dashboard/

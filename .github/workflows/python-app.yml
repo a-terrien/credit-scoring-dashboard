@@ -74,4 +74,5 @@ jobs:
         env:
           # évite les vrais appels réseau pendant les tests
           API_BASE_URL: http://127.0.0.1:9999
-        run: pytest -q
+        run: pytest -q -m "not slow"
+

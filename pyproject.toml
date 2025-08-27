@@ -7,3 +7,11 @@ max-line-length = 120
 extend-ignore = ["E203", "W503"]
 exclude = [".git", ".venv", "venv", "dist", "build", "notebooks"]
 per-file-ignores = { "src/credit_scoring/data/sample_data.py" = ["E501"] }
+
+[tool.pytest.ini_options]
+addopts = "-q --maxfail=1 --disable-warnings"
+testpaths = ["tests"]
+markers = [
+    "slow: tests lents (exclus en CI rapide)",
+    "e2e: tests end-to-end (API, dashboard)",
+]
