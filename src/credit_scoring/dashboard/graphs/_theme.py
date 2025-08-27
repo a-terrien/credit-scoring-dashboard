@@ -8,7 +8,10 @@ COL_SAFE = {
     "fond": "#ffffff",
 }
 
+
 def niveau_risque(score: int) -> str:
-    if score >= 750: return "faible"
-    if score >= 650: return "moyen"
+    if score >= 750:
+        return "faible"
+    if score >= 650:
+        return "moyen"
     return "eleve"

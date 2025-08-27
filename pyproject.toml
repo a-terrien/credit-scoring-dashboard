@@ -1,3 +1,9 @@
 [project]
 name = "credit-scoring-dashboard"
 license = { file = "LICENSE" }
+
+[tool.flake8]
+max-line-length = 120
+extend-ignore = ["E203", "W503"]
+exclude = [".git", ".venv", "venv", "dist", "build", "notebooks"]
+per-file-ignores = { "src/credit_scoring/data/sample_data.py" = ["E501"] }
