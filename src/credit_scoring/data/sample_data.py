@@ -12,10 +12,6 @@ CLIENTS: List[Dict] = [
         "age": 34,
         "utilisation_credit": 0.22,
         "retards_30j": 0,
-        "revenu": 52000,
-        "age": 34,
-        "utilisation_credit": 0.22,
-        "retards_30j": 0,
         "features": {
             "Historique de paiement": +35,
             "Utilisation du crédit": +18,
