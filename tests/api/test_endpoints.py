@@ -1,6 +1,12 @@
 """Tests des endpoints de l'API (client HTTP de test, sans serveur)."""
 
 
+def test_racine_redirige_vers_la_documentation(api_client):
+    response = api_client.get("/", follow_redirects=False)
+    assert response.status_code in (302, 307)
+    assert response.headers["location"] == "/docs"
+
+
 def test_health(api_client):
     response = api_client.get("/api/health")
     assert response.status_code == 200

@@ -24,7 +24,7 @@ services:
     autoDeployTrigger: checksPass
     envVars:
       # Adresse publique de l'API, demandée à la création du Blueprint,
-      # par exemple https://scoring-credit-api.onrender.com/api
+      # ici https://scoring-credit-api-it9j.onrender.com/api (le nom court était déjà pris)
       - key: API_BASE_URL
         sync: false
       # L'offre gratuite met l'API en veille : le premier appel peut prendre ~1 minute

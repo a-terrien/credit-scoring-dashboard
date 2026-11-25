@@ -5,7 +5,7 @@ crédit, et à situer un client par rapport aux autres. Le dashboard ne contient
 l’[API de scoring](../api/README.md) en HTTP.
 
 - Framework : **Dash** (Plotly), servi par Gunicorn en production
-- En ligne : [URL du dashboard]
+- En ligne : https://scoring-credit-dash.onrender.com
 
 ## Parcours utilisateur
 

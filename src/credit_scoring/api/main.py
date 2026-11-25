@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 
 from credit_scoring.api.routers import clients, meta, predict
 from credit_scoring.services.model import get_service
@@ -27,6 +28,12 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+    @app.get("/", include_in_schema=False)
+    def root():
+        """L'adresse nue de l'API renvoie vers sa documentation interactive."""
+        return RedirectResponse(url="/docs")
+
     app.include_router(meta.router)
     app.include_router(clients.router)
     app.include_router(predict.router)

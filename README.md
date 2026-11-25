@@ -10,8 +10,8 @@ Projet OpenClassrooms *Implémentez un modèle de scoring* (parcours Data Scient
 |---|---|
 | **Modèle** | HistGradientBoosting (scikit-learn), pondération des classes, seuil métier 0,50 |
 | **Résultat sur le test** | coût métier 0,493 (référence 0,807, soit −39 %) · AUC 0,785 · 69 % des défauts détectés |
-| **API** | FastAPI — [`src/credit_scoring/api`](src/credit_scoring/api/README.md) — [URL de l’API] |
-| **Dashboard** | Dash — [`src/credit_scoring/dashboard`](src/credit_scoring/dashboard/README.md) — [URL du dashboard] |
+| **API** | FastAPI — [`src/credit_scoring/api`](src/credit_scoring/api/README.md) — https://scoring-credit-api-it9j.onrender.com |
+| **Dashboard** | Dash — [`src/credit_scoring/dashboard`](src/credit_scoring/dashboard/README.md) — https://scoring-credit-dash.onrender.com |
 | **Suivi des expériences** | MLflow (tracking + registre de modèles `credit-scoring-model`, alias `champion`) |
 | **Data drift** | Evidently — rapports HTML dans [`reports/`](reports/) |
 
@@ -59,7 +59,7 @@ chaque notebook et les kernels Kaggle réutilisés sont décrits dans [notebooks
 │   ├── api/                   # API FastAPI          → README et requirements.txt dédiés
 │   ├── dashboard/             # dashboard Dash       → README et requirements.txt dédiés
 │   └── services/              # chargement du modèle, prédictions, SHAP, libellés français
-├── tests/                     # 53 tests pytest (services, API, dashboard)
+├── tests/                     # 54 tests pytest (services, API, dashboard)
 ├── .github/workflows/         # intégration continue
 ├── pyproject.toml / poetry.lock   # dépendances (Poetry)
 ├── docker-compose.yml         # API + dashboard en local avec Docker
@@ -114,7 +114,7 @@ dans `artifacts/` pour l’API.
 ### Tests et qualité du code
 
 ```bash
-pytest          # 53 tests
+pytest          # 54 tests
 flake8 src tests
 ```
 

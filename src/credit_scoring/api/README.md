@@ -6,7 +6,7 @@ l’expliquent (valeurs SHAP). Elle est utilisée par le [dashboard](../dashboar
 n’importe quel autre outil.
 
 - Framework : **FastAPI** (validation des données avec Pydantic, documentation interactive automatique)
-- En ligne : [URL de l’API] · documentation : [URL de l’API]/docs
+- En ligne : https://scoring-credit-api-it9j.onrender.com · documentation : https://scoring-credit-api-it9j.onrender.com/docs
 
 ## Structure
 
