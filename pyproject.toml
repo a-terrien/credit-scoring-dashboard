@@ -51,6 +51,7 @@ itables = "^2.9.1"
 pyarrow = "<22"
 imbalanced-learn = "^0.14.2"
 mlflow = "^3.18.0"
+evidently = "^0.7.23"
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]

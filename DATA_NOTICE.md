@@ -1,12 +1,24 @@
-# Data Notice
+# Note sur les données
 
-This repository contains a small sample dataset (`src/credit_scoring/data/sample_clients.csv`)
-generated for demonstration purposes.
+**Source :** Kaggle, compétition *Home Credit Default Risk*
+(<https://www.kaggle.com/c/home-credit-default-risk/data>). Les données sont soumises aux conditions de la compétition :
+elles ne sont **pas redistribuées** dans ce dépôt.
 
-It is derived from the “Home Credit Default Risk” dataset available on Kaggle.
-Do not redistribute the original Kaggle data in this repository. To obtain the
-full dataset, please visit Kaggle and accept the competition’s terms.
+## Ce qui n’est pas versionné
 
-- Source: Kaggle – Home Credit Default Risk
-- Usage here: demo sample only, not a substitute for the original dataset
-- Raw data and large extracts are intentionally excluded from the repository
+- `data/input/` : les 10 fichiers CSV d’origine (`application_train.csv`, `application_test.csv`, `bureau.csv`,
+  `bureau_balance.csv`, `previous_application.csv`, `POS_CASH_balance.csv`, `installments_payments.csv`,
+  `credit_card_balance.csv`, `HomeCredit_columns_description.csv`, `sample_submission.csv`). Pour reproduire le projet,
+  les télécharger depuis Kaggle (après acceptation des conditions) et les placer dans ce dossier.
+- `data/output/` : `df_train.parquet` et `df_test.parquet`, produits par le notebook 08.
+- `mlflow.db`, `mlartifacts/` : base et artefacts MLflow, recréés en exécutant le notebook 09.
+
+## Ce qui est versionné
+
+- `artifacts/clients_features.parquet` et `artifacts/clients_info.parquet` : un **échantillon de 1 000 clients**
+  tirés au hasard parmi les nouveaux clients (`application_test`, issue du crédit inconnue, jamais utilisés pour
+  l’entraînement), avec les variables du modèle et
+  quelques informations descriptives (âge, revenu, montant du crédit…). Il sert uniquement à la démonstration de
+  l’API et du dashboard. Les identifiants sont ceux du jeu Kaggle (`SK_ID_CURR`) ; ces données sont déjà anonymisées
+  par Home Credit.
+- `reports/` : rapports Evidently de data drift (statistiques agrégées par variable).
