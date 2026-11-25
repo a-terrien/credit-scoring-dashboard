@@ -3,7 +3,7 @@
 # uniquement si les vérifications GitHub (CI : flake8 + pytest + build Docker) sont au vert.
 services:
   - type: web
-    name: credit-api
+    name: scoring-credit-api
     runtime: docker
     dockerfilePath: ./infra/Dockerfile.api
     dockerContext: .
@@ -14,7 +14,7 @@ services:
     healthCheckPath: /api/health
 
   - type: web
-    name: credit-dash
+    name: scoring-credit-dash
     runtime: docker
     dockerfilePath: ./infra/Dockerfile.dash
     dockerContext: .
@@ -24,7 +24,7 @@ services:
     autoDeployTrigger: checksPass
     envVars:
       # Adresse publique de l'API, demandée à la création du Blueprint,
-      # par exemple https://credit-api.onrender.com/api
+      # par exemple https://scoring-credit-api.onrender.com/api
       - key: API_BASE_URL
         sync: false
       # L'offre gratuite met l'API en veille : le premier appel peut prendre ~1 minute
