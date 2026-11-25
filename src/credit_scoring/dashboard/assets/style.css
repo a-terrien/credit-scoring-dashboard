@@ -1,0 +1,101 @@
+/* Dashboard « Prêt à dépenser » – styles accessibles (WCAG 2.1)
+   - tailles en rem : le texte suit le zoom / la taille de police du navigateur (1.4.4)
+   - contrastes ≥ 4,5:1 (1.4.3)
+   - focus clavier visible */
+
+:root {
+  --bleu: #1f5fa8;
+  --orange: #a6400a;
+  --texte: #1a1a1a;
+  --gris: #595959;
+  --fond: #f4f6f9;
+  --carte: #ffffff;
+  --bordure: #c8ced6;
+}
+
+html { font-size: 100%; }
+
+body {
+  margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--texte);
+  background: var(--fond);
+}
+
+header, main, footer { max-width: 75rem; margin: 0 auto; padding: 0 1rem; }
+
+header { padding-top: 1.5rem; }
+h1 { font-size: 2rem; margin: 0 0 0.5rem; }
+h2 { font-size: 1.4rem; margin: 0 0 0.75rem; }
+h3 { font-size: 1.15rem; margin: 0 0 0.5rem; }
+.intro { font-size: 1.05rem; color: var(--gris); max-width: 60rem; }
+
+section {
+  background: var(--carte);
+  border: 1px solid var(--bordure);
+  border-radius: 0.5rem;
+  padding: 1.25rem;
+  margin: 1rem 0;
+}
+
+.grille-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+label, .label { display: block; font-weight: bold; margin-bottom: 0.35rem; }
+
+.controle { margin-bottom: 1rem; }
+.controle .radio label { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: normal; margin: 0 1.25rem 0.35rem 0; }
+.controle input[type="radio"] { margin: 0; transform: scale(1.2); }
+
+.aide { color: var(--gris); font-size: 0.95rem; margin: 0.25rem 0 0.75rem; }
+
+figure { margin: 0; }
+figcaption { font-size: 1rem; color: var(--texte); background: #eef1f5; padding: 0.6rem 0.8rem; border-radius: 0.35rem; margin-top: 0.5rem; }
+
+.decision {
+  border-left: 0.5rem solid var(--gris);
+  padding: 1rem 1.25rem;
+  background: #f7f8fa;
+  border-radius: 0.35rem;
+}
+.decision.accorde { border-left-color: var(--bleu); }
+.decision.refuse { border-left-color: var(--orange); }
+.decision .verdict { font-size: 1.6rem; font-weight: bold; margin: 0 0 0.5rem; }
+.decision.accorde .verdict { color: var(--bleu); }
+.decision.refuse .verdict { color: var(--orange); }
+
+.alerte {
+  background: #fdecea;
+  border: 2px solid var(--orange);
+  color: #5c1d00;
+  padding: 0.75rem 1rem;
+  border-radius: 0.35rem;
+  margin: 1rem 0;
+}
+.alerte:empty { display: none; }
+
+.metriques { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0.5rem 0 1rem; padding: 0; list-style: none; }
+.metriques li { background: #eef1f5; border-radius: 0.35rem; padding: 0.5rem 0.8rem; }
+
+footer { color: var(--gris); font-size: 0.9rem; padding-bottom: 2rem; }
+
+/* Focus clavier visible sur tous les éléments interactifs */
+a:focus, button:focus, input:focus, .Select-control:focus-within, [tabindex]:focus {
+  outline: 3px solid var(--bleu);
+  outline-offset: 2px;
+}
+
+/* Texte réservé aux lecteurs d'écran */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); border: 0;
+}
+
+fieldset.controle { border: none; padding: 0; margin: 0 0 1rem; min-width: 0; }
+legend.label { padding: 0; }

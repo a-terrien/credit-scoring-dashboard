@@ -1,58 +1,34 @@
+"""Jauge de la probabilité de défaut, avec le seuil de décision."""
 from __future__ import annotations
+
 import plotly.graph_objects as go
-from ._theme import COL_SAFE
+
+from ._theme import COLORS, ICONS, base_layout, decision_color
 
 
-def build_gauge(score: int):
-    fig = go.Figure(
-        go.Indicator(
-            mode="gauge+number",
-            value=score,
-            number={"font": {"size": 32}},
-            gauge={
-                "axis": {
-                    "range": [300, 900],
-                    "tickwidth": 1,
-                    "tickcolor": COL_SAFE["gris"],
-                },
-                "bar": {"color": COL_SAFE["gris"]},
-                "steps": [
-                    {"range": [300, 650], "color": COL_SAFE["eleve"]},
-                    {"range": [650, 750], "color": COL_SAFE["moyen"]},
-                    {"range": [750, 900], "color": COL_SAFE["faible"]},
-                ],
-                "threshold": {
-                    "line": {"color": COL_SAFE["gris"], "width": 4},
-                    "thickness": 0.75,
-                    "value": score,
-                },
-            },
-        )
+def build_gauge(probability: float, threshold: float, decision: str) -> tuple[go.Figure, str]:
+    """Renvoie la jauge et sa description textuelle (alternative accessible)."""
+    pct, seuil = probability * 100, threshold * 100
+    fig = go.Figure(go.Indicator(
+        mode="gauge+number",
+        value=pct,
+        number=dict(suffix=" %", valueformat=".0f", font=dict(size=44, color=decision_color(decision))),
+        title=dict(text=f"{ICONS[decision]} Crédit {decision}", font=dict(size=22, color=decision_color(decision))),
+        gauge=dict(
+            axis=dict(range=[0, 100], ticksuffix=" %", tickwidth=1, tickcolor=COLORS["neutre"]),
+            bar=dict(color=decision_color(decision), thickness=0.3),
+            steps=[
+                dict(range=[0, seuil], color="#dce8f5"),
+                dict(range=[seuil, 100], color="#f6e1d3"),
+            ],
+            threshold=dict(line=dict(color=COLORS["client"], width=4), thickness=0.9, value=seuil),
+        ),
+    ))
+    fig.update_layout(**base_layout(height=320, margin=dict(l=45, r=55, t=70, b=10)))
+
+    comparaison = "inférieure" if decision == "accordé" else "supérieure ou égale"
+    description = (
+        f"Probabilité de défaut estimée : {pct:.0f} %. Elle est {comparaison} au seuil de décision "
+        f"de {seuil:.0f} % : le crédit est {decision}."
     )
-    fig.update_layout(
-        margin=dict(l=30, r=30, t=20, b=20),
-        paper_bgcolor=COL_SAFE["fond"],
-        font=dict(size=16),
-    )
-    fig.add_annotation(
-        x=0.18,
-        y=0.15,
-        text="Élevé",
-        showarrow=False,
-        font={"size": 14, "color": COL_SAFE["eleve"]},
-    )
-    fig.add_annotation(
-        x=0.50,
-        y=0.15,
-        text="Moyen",
-        showarrow=False,
-        font={"size": 14, "color": COL_SAFE["moyen"]},
-    )
-    fig.add_annotation(
-        x=0.82,
-        y=0.15,
-        text="Faible",
-        showarrow=False,
-        font={"size": 14, "color": COL_SAFE["faible"]},
-    )
-    return fig
+    return fig, description

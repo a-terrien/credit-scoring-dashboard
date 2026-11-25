@@ -1,23 +1,43 @@
+"""Configuration commune des tests.
+
+Les tests utilisent les vrais artefacts du modèle (dossier ``artifacts/``) :
+ils vérifient donc le comportement réel de l'API et du dashboard.
+"""
 import os
-import random
 import sys
 
 import pytest
 
-try:
-    import numpy as np
-except Exception:  # numpy may be optional for now
-    np = None
-
-# Ensure src is importable when running locally without installing the package
+# Rendre le paquet importable même sans installation (exécution locale ou CI)
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SRC = os.path.join(ROOT, "src")
-if os.path.isdir(SRC) and SRC not in sys.path:
+if SRC not in sys.path:
     sys.path.insert(0, SRC)
 
 
-@pytest.fixture(autouse=True, scope="session")
-def _set_seeds():
-    random.seed(7)
-    if np is not None:
-        np.random.seed(7)
+@pytest.fixture(scope="session")
+def service():
+    """Service de scoring chargé une seule fois pour toute la session de tests."""
+    from credit_scoring.services.model import get_service
+
+    return get_service()
+
+
+@pytest.fixture(scope="session")
+def api_client(service):
+    """Client HTTP de test pour l'API FastAPI (sans serveur réseau)."""
+    from fastapi.testclient import TestClient
+
+    from credit_scoring.api.main import app
+
+    with TestClient(app) as client:
+        yield client
+
+
+@pytest.fixture(scope="session")
+def client_ids(service):
+    """Un client accordé et un client refusé de l'échantillon."""
+    proba = service.clients_proba
+    accorde = int(proba[proba < service.threshold].index[0])
+    refuse = int(proba[proba >= service.threshold].index[0])
+    return {"accordé": accorde, "refusé": refuse}

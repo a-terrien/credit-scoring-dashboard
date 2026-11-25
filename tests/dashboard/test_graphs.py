@@ -1,0 +1,77 @@
+"""Tests des graphiques du dashboard (figures + descriptions accessibles)."""
+import pandas as pd
+import plotly.graph_objects as go
+import pytest
+
+from credit_scoring.dashboard.graphs import (
+    build_distribution,
+    build_factors,
+    build_gauge,
+    build_importance,
+    build_scatter,
+)
+
+FACTORS = [
+    {"feature": "EXT_SOURCE_2", "label": "Score externe n°2", "value": 0.7, "contribution": -0.4,
+     "effect": "diminue le risque"},
+    {"feature": "CODE_GENDER", "label": "Genre", "value": 1.0, "contribution": 0.2,
+     "effect": "augmente le risque"},
+]
+
+
+@pytest.fixture
+def clients():
+    return pd.DataFrame({
+        "client_id": [1, 2, 3, 4],
+        "probability": [0.1, 0.3, 0.6, 0.8],
+        "decision": ["accordé", "accordé", "refusé", "refusé"],
+        "revenu_annuel": [100000, 150000, 200000, 250000],
+    })
+
+
+@pytest.mark.parametrize("proba, decision, mot", [(0.11, "accordé", "inférieure"), (0.7, "refusé", "supérieure")])
+def test_jauge(proba, decision, mot):
+    fig, description = build_gauge(proba, 0.49, decision)
+    assert isinstance(fig, go.Figure)
+    assert fig.data[0].value == pytest.approx(proba * 100)
+    assert mot in description and decision in description
+
+
+def test_facteurs_pas_seulement_la_couleur():
+    """WCAG 1.4.1 : flèche dans le libellé et motif hachuré en plus de la couleur."""
+    fig, description = build_factors(FACTORS)
+    bar = fig.data[0]
+    assert list(bar.y) == ["↑ Genre", "↓ Score externe n°2"]  # plus important en haut
+    assert list(bar.marker.pattern.shape) == ["/", ""]
+    assert "Genre" in description and "Score externe n°2" in description
+
+
+def test_distribution(clients):
+    client = {"client_id": 2, "probability": 0.3, "revenu_annuel": 150000}
+    fig, description = build_distribution(clients, client, "revenu_annuel", "Revenu annuel", "Clients")
+    assert isinstance(fig, go.Figure)
+    assert "Revenu annuel du client : 150 000" in description
+    assert "25 %" in description  # 1 client sur 4 a un revenu inférieur
+
+
+def test_distribution_valeur_manquante(clients):
+    _, description = build_distribution(clients, {"revenu_annuel": None}, "revenu_annuel", "Revenu annuel", "Clients")
+    assert "non renseignée" in description
+
+
+def test_nuage_symboles_differents(clients):
+    """La décision est codée par la couleur ET par le symbole (rond / croix)."""
+    client = {"client_id": 3, "probability": 0.6, "revenu_annuel": 200000}
+    fig, description = build_scatter(clients, client, "revenu_annuel", "Revenu annuel", 0.49)
+    symbols = {trace.name: trace.marker.symbol for trace in fig.data}
+    assert symbols["Crédit accordé"] != symbols["Crédit refusé"]
+    assert symbols["Ce client"] == "star"
+    assert "2 clients sont au-dessus du seuil" in description
+
+
+def test_importance_globale():
+    importance = [{"feature": "EXT_SOURCE_2", "label": "Score externe n°2", "coefficient": -0.43,
+                   "effect": "diminue le risque"}]
+    fig, description = build_importance(importance)
+    assert list(fig.data[0].y) == ["↓ Score externe n°2"]
+    assert "Score externe n°2" in description

@@ -1,5 +1,6 @@
+from .comparison import build_distribution, build_scatter
+from .factors import build_factors
 from .gauge import build_gauge
-from .bar_factors import build_bar_facteurs
-from .scatter import build_scatter
+from .importance import build_importance
 
-__all__ = ["build_gauge", "build_bar_facteurs", "build_scatter"]
+__all__ = ["build_distribution", "build_factors", "build_gauge", "build_importance", "build_scatter"]

@@ -15,6 +15,10 @@ dependencies = [
     "plotly",
     "dash",
     "gunicorn",
+    "scikit-learn (==1.9.1)",
+    "joblib (>=1.6.0,<2.0.0)",
+    "pyarrow (>=21,<22)",
+    "numpy (>=1.26,<2)",
 ]
 
 [tool.poetry]
@@ -22,10 +26,8 @@ packages = [{ include = "credit_scoring", from = "src" }]
 
 [tool.poetry.group.dev.dependencies]
 pytest = "*"
-pytest-asyncio = "*"
 httpx = "*"
 flake8 = "*"
-dash = { version = "*", extras = ["testing"] }
 
 [tool.poetry.group.notebooks]
 optional = true
@@ -50,12 +52,6 @@ imbalanced-learn = "^0.14.2"
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
-
-[tool.flake8]
-max-line-length = 120
-extend-ignore = ["E203", "W503"]
-exclude = [".git", ".venv", "venv", "dist", "build", "notebooks"]
-per-file-ignores = { "src/credit_scoring/data/sample_data.py" = ["E501"] }
 
 [tool.pytest.ini_options]
 addopts = "-q --maxfail=1 --disable-warnings"
