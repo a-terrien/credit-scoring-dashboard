@@ -1,5 +1,7 @@
 import pytest
 
+# Teste que l'application FastAPI est importable et
+# expose un endpoint de santé accessible (health check)
 try:
     # Expected path from your project tree
     from src.credit_scoring.api.routers.main import app as fastapi_app

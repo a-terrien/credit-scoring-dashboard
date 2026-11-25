@@ -11,3 +11,5 @@ pytest
 pytest-asyncio     # <-- ajoute ceci
 httpx
 flake8
+matplotlib
+seaborn

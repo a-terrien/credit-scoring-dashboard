@@ -1,7 +1,10 @@
 import pytest
 
+# Teste que l'API FastAPI expose un endpoint de scoring qui
+# retourne un score/probabilité/risque au format JSON.
 try:
     from src.credit_scoring.api.routers.main import app as fastapi_app
+
     HAVE_APP = True
 except Exception as e:
     HAVE_APP = False
@@ -37,8 +40,5 @@ async def test_scoring_contract(payload):
                 # Assert presence of a score-like field; adapt later
                 assert any(k in data for k in ("score", "probability", "risk"))
                 return
-        msg = (
-            "No scoring endpoint matched yet; "
-            "refine path/schema later"
-        )
+        msg = "No scoring endpoint matched yet; " "refine path/schema later"
         pytest.skip(msg)
