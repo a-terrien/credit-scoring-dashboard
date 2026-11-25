@@ -19,6 +19,8 @@ dependencies = [
     "joblib (>=1.6.0,<2.0.0)",
     "pyarrow (>=21,<22)",
     "numpy (>=1.26,<2)",
+    "shap (>=0.46,<0.54)",
+    "numba (>=0.59,<0.62)",
 ]
 
 [tool.poetry]
@@ -48,6 +50,7 @@ nbconvert = "^7.17.2"
 itables = "^2.9.1"
 pyarrow = "<22"
 imbalanced-learn = "^0.14.2"
+mlflow = "^3.18.0"
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]

@@ -70,8 +70,8 @@ def test_nuage_symboles_differents(clients):
 
 
 def test_importance_globale():
-    importance = [{"feature": "EXT_SOURCE_2", "label": "Score externe n°2", "coefficient": -0.43,
-                   "effect": "diminue le risque"}]
+    importance = [{"feature": "EXT_SOURCE_2", "label": "Score externe n°2", "importance": 0.43,
+                   "effect": "une valeur élevée diminue le risque"}]
     fig, description = build_importance(importance)
     assert list(fig.data[0].y) == ["↓ Score externe n°2"]
     assert "Score externe n°2" in description

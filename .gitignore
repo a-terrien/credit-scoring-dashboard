@@ -71,3 +71,8 @@ acme.json
 # Fichiers compilés, même dans les dossiers ré-inclus ci-dessus
 __pycache__/
 *.py[cod]
+
+# MLflow (suivi des expériences et registre, local)
+mlflow.db
+mlartifacts/
+mlruns/

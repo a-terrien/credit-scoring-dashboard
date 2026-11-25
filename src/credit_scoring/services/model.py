@@ -3,7 +3,7 @@
 Les artefacts sont produits par le notebook ``09_models.ipynb`` dans le dossier
 ``artifacts/`` (modifiable via la variable d'environnement ``CREDIT_ARTIFACTS_DIR``) :
 
-- ``model.joblib`` : pipeline scikit-learn (imputation, standardisation, régression logistique) ;
+- ``model.joblib`` : pipeline scikit-learn (imputation, éventuelle standardisation, modèle) ;
 - ``model_metadata.json`` : seuil de décision, coûts métier, liste des variables, métriques ;
 - ``clients_features.parquet`` : variables du modèle pour l'échantillon de clients ;
 - ``clients_info.parquet`` : informations lisibles sur ces mêmes clients.
@@ -59,6 +59,7 @@ class ScoringService:
         self.clients_proba = pd.Series(
             self.model.predict_proba(self.clients_features)[:, 1], index=self.clients_features.index
         )
+        self._init_explainer()
         self._fit_neighbors()
 
     # ------------------------------------------------------------------ prédiction
@@ -88,17 +89,63 @@ class ScoringService:
         }
 
     # ------------------------------------------------------------------ explications
-    def local_factors(self, X: pd.DataFrame, n: int = 10) -> list[dict]:
-        """Contributions des variables à la décision pour un client.
+    def _init_explainer(self) -> None:
+        """Prépare le calcul des contributions (valeurs SHAP) des variables.
 
-        Pour une régression logistique, contribution = coefficient × valeur standardisée.
+        Le pipeline se décompose en un prétraitement (imputation, éventuelle standardisation)
+        et un estimateur final :
+
+        - modèle linéaire (régression logistique) : la valeur SHAP d'une variable vaut
+          exactement ``coefficient × (valeur standardisée − moyenne)`` ; comme les variables
+          standardisées sont centrées, c'est ``coefficient × valeur standardisée`` ;
+        - modèle à base d'arbres (HistGradientBoosting, forêt…) : ``shap.TreeExplainer``
+          calcule les valeurs SHAP exactes à partir de la structure des arbres.
+
+        Dans les deux cas, les contributions s'expriment en log-odds : une contribution
+        positive augmente le risque de défaut par rapport au client « moyen ».
+        """
+        self._preprocess = self.model[:-1]
+        self._estimator = self.model[-1]
+        self._coef = getattr(self._estimator, "coef_", None)
+        self._tree_explainer = None
+        if self._coef is None:
+            import shap  # import différé : inutile pour un modèle linéaire
+
+            self._tree_explainer = shap.TreeExplainer(self._estimator)
+        self._global = None
+
+    @property
+    def base_value(self) -> float:
+        """Score (log-odds) du client « moyen » : point de départ des contributions."""
+        if self._coef is not None:
+            return float(self._estimator.intercept_[0])
+        expected = np.atleast_1d(self._tree_explainer.expected_value)
+        return float(expected[-1])
+
+    def explain_method(self) -> str:
+        if self._coef is not None:
+            return "coefficients × valeurs standardisées (SHAP linéaire)"
+        return "SHAP (TreeExplainer)"
+
+    def _contributions(self, X: pd.DataFrame) -> np.ndarray:
+        """Matrice (clients × variables) des contributions SHAP, en log-odds."""
+        Z = np.asarray(self._preprocess.transform(X), dtype=float)
+        if self._coef is not None:
+            return Z * self._coef[0]
+        values = self._tree_explainer.shap_values(Z)
+        if isinstance(values, list):  # anciennes versions : une matrice par classe
+            values = values[1]
+        values = np.asarray(values)
+        if values.ndim == 3:  # (clients, variables, classes)
+            values = values[:, :, 1]
+        return values
+
+    def local_factors(self, X: pd.DataFrame, n: int = 10) -> list[dict]:
+        """Les ``n`` variables qui pèsent le plus dans la décision pour un client.
+
         Une contribution positive augmente le risque par rapport à un client moyen.
         """
-        imputer = self.model.named_steps["imputer"]
-        scaler = self.model.named_steps["scaler"]
-        coef = self.model.named_steps["model"].coef_[0]
-        z = scaler.transform(imputer.transform(X))[0]
-        contributions = coef * z
+        contributions = self._contributions(X)[0]
         order = np.argsort(-np.abs(contributions))[:n]
         raw = X.iloc[0]
         return [
@@ -113,15 +160,30 @@ class ScoringService:
         ]
 
     def global_importance(self, n: int = 15) -> list[dict]:
-        """Importance globale : coefficients de la régression (variables standardisées)."""
-        coef = self.model.named_steps["model"].coef_[0]
-        order = np.argsort(-np.abs(coef))[:n]
+        """Importance globale : moyenne des |valeurs SHAP| sur l'échantillon de clients.
+
+        Le sens indique l'effet d'une valeur élevée de la variable : il est donné par le signe
+        de la corrélation entre la valeur de la variable et sa contribution.
+        """
+        if self._global is None:
+            shap_values = self._contributions(self.clients_features)
+            importance = np.abs(shap_values).mean(axis=0)
+            values = self.clients_features.to_numpy(dtype=float)
+            direction = np.zeros(len(self.features))
+            for j in range(len(self.features)):
+                ok = ~np.isnan(values[:, j])
+                if ok.sum() > 2 and values[ok, j].std() > 0 and shap_values[ok, j].std() > 0:
+                    direction[j] = np.corrcoef(values[ok, j], shap_values[ok, j])[0, 1]
+            self._global = (importance, direction)
+        importance, direction = self._global
+        order = np.argsort(-importance)[:n]
         return [
             {
                 "feature": self.features[i],
                 "label": feature_label(self.features[i]),
-                "coefficient": float(coef[i]),
-                "effect": "augmente le risque" if coef[i] > 0 else "diminue le risque",
+                "importance": float(importance[i]),
+                "effect": "une valeur élevée augmente le risque" if direction[i] > 0
+                else "une valeur élevée diminue le risque",
             }
             for i in order
         ]
@@ -184,6 +246,7 @@ class ScoringService:
             "n_features": len(self.features),
             "test_metrics": meta.get("test_metrics", {}),
             "created_at": meta.get("created_at"),
+            "explanation_method": self.explain_method(),
             "global_importance": self.global_importance(),
         }
 

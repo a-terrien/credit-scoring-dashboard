@@ -8,7 +8,7 @@ from credit_scoring.services.model import N_SIMILAR
 
 
 def test_artefacts_coherents(service):
-    assert len(service.features) == service.model.named_steps["model"].coef_.shape[1]
+    assert len(service.features) == service.model.n_features_in_
     assert list(service.clients_features.columns) == service.features
     assert set(service.clients_features.index) == set(service.clients_info.index)
     assert 0 < service.threshold < 1
@@ -54,13 +54,12 @@ def test_scores_externes_eleves_reduisent_le_risque(service):
 
 
 def test_facteurs_locaux_expliquent_exactement_la_prediction(service, client_ids):
-    """Somme de toutes les contributions + constante = logit de la probabilité."""
+    """Propriété des valeurs SHAP : valeur de base + somme des contributions = logit de la probabilité."""
     cid = client_ids["accordé"]
     X = service.clients_features.loc[[cid]]
     factors = service.local_factors(X, n=len(service.features))
-    intercept = service.model.named_steps["model"].intercept_[0]
-    logit = intercept + sum(f["contribution"] for f in factors)
-    assert 1 / (1 + math.exp(-logit)) == pytest.approx(service.clients_proba.loc[cid], abs=1e-9)
+    logit = service.base_value + sum(f["contribution"] for f in factors)
+    assert 1 / (1 + math.exp(-logit)) == pytest.approx(service.clients_proba.loc[cid], abs=1e-6)
 
 
 def test_facteurs_tries_par_importance(service, client_ids):
@@ -90,6 +89,10 @@ def test_resume_client_sans_nan(service):
 
 def test_importance_globale_triee(service):
     importance = service.global_importance(n=15)
-    poids = [abs(g["coefficient"]) for g in importance]
+    poids = [g["importance"] for g in importance]
     assert poids == sorted(poids, reverse=True)
-    assert importance[0]["feature"].startswith("EXT_SOURCE")
+    assert all(p >= 0 for p in poids)
+    # les scores externes font partie des variables les plus influentes
+    assert any(g["feature"].startswith("EXT_SOURCE") for g in importance[:3])
+    ext2 = next(g for g in importance if g["feature"] == "EXT_SOURCE_2")
+    assert ext2["effect"] == "une valeur élevée diminue le risque"

@@ -56,7 +56,7 @@ class PredictResponse(BaseModel):
 class GlobalFactor(BaseModel):
     feature: str
     label: str
-    coefficient: float
+    importance: float
     effect: str
 
 
@@ -69,4 +69,5 @@ class ModelInfo(BaseModel):
     n_features: int
     test_metrics: dict
     created_at: str | None
+    explanation_method: str
     global_importance: list[GlobalFactor]

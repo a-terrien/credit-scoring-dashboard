@@ -30,6 +30,7 @@ BASE_LABELS = {
     "AMT_CREDIT_SUM_DEBT": "Dette restante",
     "AMT_CREDIT_LIMIT_ACTUAL": "Plafond de la carte",
     "DAYS_BIRTH": "Âge",
+    "AGE": "Âge",
     "DAYS_EMPLOYED": "Ancienneté dans l'emploi",
     "DAYS_EMPLOYED_PERC": "Part de la vie passée en emploi",
     "DAYS_REGISTRATION": "Ancienneté de l'enregistrement",
@@ -52,6 +53,14 @@ BASE_LABELS = {
     "HOUR_APPR_PROCESS_START": "Heure de la demande",
     "RATE_DOWN_PAYMENT": "Taux d'apport",
     "APP_CREDIT_PERC": "Montant demandé / montant accordé",
+    "PAYMENT_RATE": "Annuité / montant du crédit",
+    "DPD": "Jours de retard de paiement",
+    "DBD": "Jours d'avance de paiement",
+    "SK_DPD": "Jours de retard de paiement",
+    "SK_DPD_DEF": "Jours de retard (au-delà de la tolérance)",
+    "AVG_DPD": "Retard de paiement moyen (jours)",
+    "PAYMENT_PERC": "Part de l'échéance payée",
+    "PAYMENT_DIFF": "Écart échéance − montant payé",
 }
 
 # Variables catégorielles encodées en one-hot : préfixe → libellé de la catégorie
