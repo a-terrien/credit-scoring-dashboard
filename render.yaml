@@ -1,16 +1,32 @@
+# Blueprint Render : deux services web Docker, déployés depuis la branche main.
+# Déploiement continu : Render redéploie automatiquement à chaque push sur main,
+# uniquement si les vérifications GitHub (CI : flake8 + pytest + build Docker) sont au vert.
 services:
   - type: web
     name: credit-api
-    env: docker
-    dockerfilePath: infra/Dockerfile.api
+    runtime: docker
+    dockerfilePath: ./infra/Dockerfile.api
+    dockerContext: .
+    region: frankfurt
     plan: free
+    branch: main
+    autoDeployTrigger: checksPass
     healthCheckPath: /api/health
 
   - type: web
     name: credit-dash
-    env: docker
-    dockerfilePath: infra/Dockerfile.dash
+    runtime: docker
+    dockerfilePath: ./infra/Dockerfile.dash
+    dockerContext: .
+    region: frankfurt
     plan: free
+    branch: main
+    autoDeployTrigger: checksPass
     envVars:
+      # Adresse publique de l'API, demandée à la création du Blueprint,
+      # par exemple https://credit-api.onrender.com/api
       - key: API_BASE_URL
-        value: https://REPLACE_ME.onrender.com/api
+        sync: false
+      # L'offre gratuite met l'API en veille : le premier appel peut prendre ~1 minute
+      - key: API_TIMEOUT
+        value: "90"

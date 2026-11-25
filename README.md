@@ -56,8 +56,8 @@ chaque notebook et les kernels Kaggle réutilisés sont décrits dans [notebooks
 ├── notebooks/                 # 01–07 exploration, 08 variables, 09 modèles, 10 data drift
 ├── reports/                   # rapports Evidently (HTML) et figures
 ├── src/credit_scoring/
-│   ├── api/                   # API FastAPI          → README dédié
-│   ├── dashboard/             # dashboard Dash       → README dédié
+│   ├── api/                   # API FastAPI          → README et requirements.txt dédiés
+│   ├── dashboard/             # dashboard Dash       → README et requirements.txt dédiés
 │   └── services/              # chargement du modèle, prédictions, SHAP, libellés français
 ├── tests/                     # 53 tests pytest (services, API, dashboard)
 ├── .github/workflows/         # intégration continue
@@ -123,10 +123,14 @@ flake8 src tests
 ## Intégration et déploiement continus
 
 - **GitHub Actions** (`.github/workflows/python-app.yml`) : à chaque push, installation de l’environnement avec
-  Poetry, vérification du style (flake8) et exécution des tests.
-- **Render** (`render.yaml`) : une image Docker par application (`infra/Dockerfile.api`, `infra/Dockerfile.dash`),
-  redéployée automatiquement à chaque push sur `main`. Le dashboard reçoit l’adresse de l’API par la variable
-  `API_BASE_URL`.
+  Poetry, vérification du style (flake8), exécution des tests, puis construction des deux images Docker et vérification
+  que l’API démarre.
+- **Render** (`render.yaml`, Blueprint) : une image Docker par application (`infra/Dockerfile.api`,
+  `infra/Dockerfile.dash`), chacune avec ses propres dépendances (`requirements.txt` de l’application). Render
+  redéploie automatiquement à chaque push sur `main`, **uniquement si la CI est verte** (`autoDeployTrigger:
+  checksPass`). Le dashboard reçoit l’adresse de l’API par la variable `API_BASE_URL`.
+- Offre gratuite : les services se mettent en veille après 15 minutes sans visite ; le premier appel peut prendre
+  environ une minute.
 
 ---
 

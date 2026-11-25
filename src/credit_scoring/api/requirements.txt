@@ -1,0 +1,14 @@
+# Dépendances de l'API de scoring (image Docker infra/Dockerfile.api).
+# Versions figées identiques à poetry.lock, l'environnement dans lequel les tests passent.
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+pydantic==2.14.4
+pandas==2.3.3
+numpy==1.26.4
+pyarrow==21.0.0
+# scikit-learn doit être exactement la version qui a sérialisé artifacts/model.joblib
+scikit-learn==1.9.1
+joblib==1.6.0
+# explications SHAP (TreeExplainer)
+shap==0.49.1
+numba==0.61.2

@@ -1,50 +1,39 @@
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-*.pytest_cache/
-.env
-.env.*
+# Ne pas envoyer à Docker ce dont les images n'ont pas besoin
+# (seuls src/ et artifacts/ sont copiés dans les images).
+
+# VCS / OS / IDE
 .git
 .gitignore
-.vscode/
-.DS_Store
-node_modules/
-.dist/
-build/
-
-
-# VCS
-.git
-.gitignore
-
-# OS / IDE
+.github
 .DS_Store
 .vscode
 .idea
 
-# Python caches / venv
+# Python : caches et environnements
 __pycache__/
 *.py[cod]
-*.pyo
-*.pyd
 .venv
 venv
 .pytest_cache
 .mypy_cache
 .ruff_cache
-
-# Build/Dist
 dist
 build
 
-# Notebooks / gros fichiers
-.ipynb_checkpoints
+# Données, notebooks, suivi des expériences, livrables (gros, inutiles aux applications)
+data/
+data_raw/
+notebooks/
+mlflow.db
+mlartifacts/
+mlruns/
+reports/
+docs/
+tests/
 *.ipynb
 *.zip
+*.csv
 
-# Données brutes locales (ne doivent pas partir dans l'image)
-data_raw/
-
-# Node (si jamais)
-node_modules
+# Secrets locaux
+.env
+.env.*

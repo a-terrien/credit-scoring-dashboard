@@ -1,9 +1,31 @@
+# Image de l'API de scoring (FastAPI + modèle exporté du registre MLflow).
 FROM python:3.11-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app/src \
+    # numba (utilisé par SHAP) a besoin d'un dossier de cache inscriptible
+    NUMBA_CACHE_DIR=/tmp/numba
+
 WORKDIR /app
-COPY requirements.txt ./ 
-RUN pip install --no-cache-dir -r requirements.txt
-COPY src ./src
-ENV PYTHONPATH=/app/src
+
+# 1) Dépendances de l'API uniquement (couche mise en cache tant qu'elles ne changent pas)
+COPY src/credit_scoring/api/requirements.txt ./requirements.txt
+RUN pip install -r requirements.txt
+
+# 2) Code (API + services) et modèle servi
+COPY src/credit_scoring/__init__.py ./src/credit_scoring/__init__.py
+COPY src/credit_scoring/services ./src/credit_scoring/services
+COPY src/credit_scoring/api ./src/credit_scoring/api
+COPY artifacts ./artifacts
+
+# Utilisateur non root
+RUN useradd --create-home appuser && chown -R appuser /app
+USER appuser
+
 EXPOSE 8000
-CMD ["uvicorn", "credit_scoring.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# Render impose le port via la variable PORT ; 8000 en local.
+# Un seul processus : le modèle n'est chargé qu'une fois en mémoire (offre gratuite : 512 Mo).
+CMD ["sh", "-c", "uvicorn credit_scoring.api.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]

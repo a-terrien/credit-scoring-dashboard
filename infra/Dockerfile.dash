@@ -1,21 +1,26 @@
+# Image du dashboard (Dash). Il n'embarque pas le modèle : il appelle l'API en HTTP,
+# à l'adresse donnée par la variable d'environnement API_BASE_URL.
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 API_BASE_URL=http://localhost:8000/api
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app/src
 
 WORKDIR /app
 
-# 1) Dépendances
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+# 1) Dépendances du dashboard uniquement
+COPY src/credit_scoring/dashboard/requirements.txt ./requirements.txt
+RUN pip install -r requirements.txt
 
-# 2) Code
-COPY src ./src
-ENV PYTHONPATH=/app/src \
-    API_BASE_URL=http://localhost:8000/api
+# 2) Code du dashboard (styles compris, dans dashboard/assets)
+COPY src/credit_scoring/__init__.py ./src/credit_scoring/__init__.py
+COPY src/credit_scoring/dashboard ./src/credit_scoring/dashboard
+
+RUN useradd --create-home appuser && chown -R appuser /app
+USER appuser
 
 EXPOSE 8050
 
-# 3) Démarrage Dashboard (Gunicorn sur le serveur Flask interne à Dash)
-#   - "app.server" est l'application Flask sous-jacente à Dash
-CMD ["gunicorn", "credit_scoring.dashboard.app:server", "-w", "2", "-b", "0.0.0.0:8050", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-"]
+# Gunicorn sert l'application Flask interne de Dash (« server ») sur le port imposé par Render.
+CMD ["sh", "-c", "gunicorn credit_scoring.dashboard.app:server --workers 1 --threads 4 --bind 0.0.0.0:${PORT:-8050} --timeout 120 --access-logfile - --error-logfile -"]
