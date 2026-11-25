@@ -1,6 +1,6 @@
 <!--
 Brouillon de la note méthodologique (7 pages maximum).
-Les chiffres sont ceux du notebook 09 (version 3 du modèle dans le registre MLflow, alias champion) et du notebook 10. Les figures marquées [Figure] sont à exporter depuis les notebooks.
+Les chiffres sont ceux du notebook 09 (version 3 du modèle dans le registre MLflow, alias champion) et du notebook 10. Figures : docs/figures/ (extraites des notebooks) et docs/captures/.
 -->
 
 # Note méthodologique – Modèle de scoring crédit « Prêt à dépenser »
@@ -62,7 +62,9 @@ autour des meilleurs réglages (9 combinaisons du taux d'apprentissage et du nom
 d'entraînement). Le modèle final est enregistré dans le **registre de modèles** (`credit-scoring-model`, alias
 `champion`) ; l'API utilise exactement ce modèle, exporté depuis le registre.
 
-[Figure : capture de l'interface MLflow – comparaison des runs]
+![Registre MLflow : versions 1 à 3 du modèle, seuils et alias champion](captures/mlflow_registre_recadre.png)
+
+*Registre MLflow : la version 3 porte l'alias `champion` ; la version 2 (SMOTE) demandait un seuil de 0,09.*
 
 ---
 
@@ -128,7 +130,9 @@ pour tous les seuils de 0,01 à 0,99, et on garde le seuil qui le minimise :
 - pour le modèle final, le seuil est choisi sur les **prédictions hors-pli** de l'entraînement : **0,50**. La
   pondération des classes a déjà recalé les probabilités ; le seuil a bien été cherché, il se trouve tomber sur 0,5.
 
-[Figure : courbe du coût métier en fonction du seuil]
+![Coût métier selon le seuil, courbe ROC et matrice de confusion](figures/seuil_roc_confusion.png)
+
+*À gauche : coût métier selon le seuil, minimal à 0,50 sur les prédictions hors-pli (trait plein) comme sur le test (pointillés). Au centre : courbe ROC (AUC 0,785). À droite : matrice de confusion au seuil de 0,50.*
 
 ### 3.3 Métriques d'évaluation
 
@@ -194,7 +198,9 @@ Importance d'une variable = moyenne des |valeurs SHAP| sur les clients.
 | 6 | Prix du bien / montant du crédit | diminue le risque |
 | 7 | Retards de paiement passés | augmente le risque |
 
-[Figure : graphique SHAP « beeswarm » du notebook 09]
+![Graphique SHAP beeswarm : effet de chaque variable selon sa valeur](figures/shap_beeswarm.png)
+
+*Chaque point est un client : à droite, la variable augmente le risque ; la couleur indique une valeur élevée (rose) ou faible (bleu).*
 
 ### 5.2 Interprétabilité locale
 
@@ -202,7 +208,9 @@ Pour chaque client, l'API renvoie les 10 variables qui pèsent le plus dans **sa
 (client accordé, probabilité de défaut 11,6 %) : un bon score externe n°2 (−0,68) et n°1 (−0,26) et un niveau d'études
 supérieur (−0,17) l'emportent sur une annuité élevée (+0,15).
 
-[Figure : graphique « waterfall » d'un client, ou capture du dashboard]
+![Explication SHAP d'un client accordé (waterfall)](figures/shap_client_accorde.png)
+
+*Explication d'un autre client accordé (probabilité de défaut 4 %) : en partant de la valeur moyenne, chaque variable déplace le score ; les scores externes élevés le font baisser.*
 
 Dans le **dashboard**, ces contributions sont traduites en phrases et en libellés français, avec des flèches ↑ / ↓ et des
 motifs en plus des couleurs (accessibilité WCAG), pour que le chargé de relation puisse les expliquer au client.
@@ -262,7 +270,9 @@ dérivent. Deux analyses : les 120 colonnes de la demande, puis les **20 variabl
   annuité / montant du crédit** (0,58), 5e variable du modèle. Les nouveaux crédits se remboursent plus vite : l'annuité
   représente 6,1 % du crédit par an contre 5,0 % (durée médiane d'environ 16 ans au lieu de 20).
 
-[Figure : les 15 variables qui dérivent le plus (notebook 10) ; rapport HTML complet : `reports/data_drift_application.html`]
+![Les 15 variables qui dérivent le plus](figures/drift_top15.png)
+
+*Distance entre les clients d'entraînement et les nouveaux clients ; au-delà de 0,1, la variable est en dérive. Rapport HTML complet : `reports/data_drift_application.html`.*
 
 ### 7.3 Conclusions et actions
 
