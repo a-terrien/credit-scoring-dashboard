@@ -1,6 +1,6 @@
 # Blueprint Render : deux services web Docker, déployés depuis la branche main.
-# Déploiement continu : Render redéploie automatiquement à chaque push sur main,
-# uniquement si les vérifications GitHub (CI : flake8 + pytest + build Docker) sont au vert.
+# Déploiement continu : Render redéploie automatiquement à chaque push sur main qui modifie
+# le service concerné, uniquement si les vérifications GitHub (CI : flake8 + pytest + build Docker) sont au vert.
 services:
   - type: web
     name: scoring-credit-api
@@ -12,6 +12,17 @@ services:
     branch: main
     autoDeployTrigger: checksPass
     healthCheckPath: /api/health
+    # Ne reconstruire l'API que si son code, le modèle ou son image changent
+    # (un push de documentation ou de notebooks ne consomme pas de minutes de build)
+    buildFilter:
+      paths:
+        - src/credit_scoring/__init__.py
+        - src/credit_scoring/api/**
+        - src/credit_scoring/services/**
+        - artifacts/**
+        - infra/Dockerfile.api
+      ignoredPaths:
+        - "**/*.md"
 
   - type: web
     name: scoring-credit-dash
@@ -22,6 +33,14 @@ services:
     plan: free
     branch: main
     autoDeployTrigger: checksPass
+    # Ne reconstruire le dashboard que si son code ou son image changent
+    buildFilter:
+      paths:
+        - src/credit_scoring/__init__.py
+        - src/credit_scoring/dashboard/**
+        - infra/Dockerfile.dash
+      ignoredPaths:
+        - "**/*.md"
     envVars:
       # Adresse publique de l'API, demandée à la création du Blueprint,
       # ici https://scoring-credit-api-it9j.onrender.com/api (le nom court était déjà pris)
