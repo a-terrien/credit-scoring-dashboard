@@ -67,3 +67,7 @@ acme.json
 !src/credit_scoring/dashboard/**
 !tests/dashboard/**
 !tests/dashboard/
+
+# Fichiers compilés, même dans les dossiers ré-inclus ci-dessus
+__pycache__/
+*.py[cod]
