@@ -1,5 +1,4 @@
 data
-notebooks
 dashboard
 
 # données locales Kaggle (gros fichiers)
@@ -76,3 +75,11 @@ __pycache__/
 mlflow.db
 mlartifacts/
 mlruns/
+
+# Notebooks : versionnés, mais pas les données intermédiaires qu'ils génèrent
+notebooks/*.pkl
+notebooks/input_features/
+notebooks/column_types.json
+notebooks/nul
+notebooks/Cell output*
+notebooks/utils/__pycache__/

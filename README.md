@@ -36,7 +36,8 @@ Projet OpenClassrooms *Implémentez un modèle de scoring* (parcours Data Scient
 5. **Surveillance** (`notebooks/10`) : analyse du data drift avec Evidently entre `application_train` (référence) et
    `application_test` (nouveaux clients).
 
-Le détail de la méthode et des résultats est dans la [note méthodologique](docs/note_methodologique.md).
+Le détail de la méthode et des résultats est dans la [note méthodologique](docs/note_methodologique.md) ; le rôle de
+chaque notebook et les kernels Kaggle réutilisés sont décrits dans [notebooks/README.md](notebooks/README.md).
 
 ---
 
