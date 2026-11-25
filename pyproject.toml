@@ -1,6 +1,53 @@
 [project]
 name = "credit-scoring-dashboard"
+version = "0.1.0"
+description = "API FastAPI + dashboard Dash de scoring crédit"
 license = { file = "LICENSE" }
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic",
+    "pydantic-settings",
+    "requests",
+    "pandas (>=2.2,<3)",
+    "plotly",
+    "dash",
+    "gunicorn",
+]
+
+[tool.poetry]
+packages = [{ include = "credit_scoring", from = "src" }]
+
+[tool.poetry.group.dev.dependencies]
+pytest = "*"
+pytest-asyncio = "*"
+httpx = "*"
+flake8 = "*"
+dash = { version = "*", extras = ["testing"] }
+
+[tool.poetry.group.notebooks]
+optional = true
+
+[tool.poetry.group.notebooks.dependencies]
+ipykernel = "*"
+numpy = "*"
+matplotlib = "*"
+seaborn = "*"
+scikit-learn = "*"
+scipy = "*"
+joblib = "*"
+dask = { version = "*", extras = ["dataframe"] }
+missingno = "*"
+pingouin = "*"
+pillow = "*"
+nbconvert = "^7.17.2"
+itables = "^2.9.1"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
 
 [tool.flake8]
 max-line-length = 120
