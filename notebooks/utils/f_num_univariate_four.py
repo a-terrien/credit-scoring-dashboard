@@ -1,3 +1,4 @@
+"""Compact univariate view of 1 to 4 numeric features: thin box plot above a histogram."""
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator, FuncFormatter
@@ -5,6 +6,7 @@ from matplotlib.ticker import MaxNLocator, FuncFormatter
 
 # ---------- Helpers ----------
 def _whiskers_iqr(x):
+    """Box-plot whisker ends: most extreme values within 1.5 x IQR of the quartiles (Tukey)."""
     x = np.asarray(x)
     x = x[~np.isnan(x)]
     if x.size == 0:
@@ -17,18 +19,19 @@ def _whiskers_iqr(x):
 
 
 def _is_integer_like(x: np.ndarray, tol=1e-9):
+    """True if every value is (numerically) an integer."""
     return x.size > 0 and np.all(np.isclose(x, np.round(x), atol=tol))
 
 
 def _fmt_thousands(x, pos):
-    # format 1000 -> "1 000"
+    # Tick formatter: 1000 -> "1 000"
     return f"{int(np.round(x)):,}".replace(",", " ")
 
 
 def _set_adaptive_xticks(ax, data: np.ndarray, fig, min_tick_px=70):
-    """
-    Ticks X adaptatifs en fonction de la largeur du panneau;
-    entiers si données entières.
+    """Choose the number of x ticks from the panel width (one tick every ``min_tick_px`` pixels).
+
+    Ticks are integers when the data are integers, with spaces as thousands separators.
     """
     bbox = ax.get_window_extent().transformed(fig.dpi_scale_trans.inverted())
     width_px = max(1.0, bbox.width * fig.dpi)
@@ -45,20 +48,27 @@ def num_univariate_four(df,
                         figsize=None,
                         smooth=True,
                         x_min_px=70):
-    """
-    Affiche 1 à 4 variables numériques en 2 lignes :
-      - Haut (ratio 1) : boxplot horizontal ultra-fin,
-      SANS afficher de ticks/labels X
-      - Bas  (ratio 3) : histogramme gris + courbe lissée optionnelle
-    Les deux panneaux d'une même colonne partagent l'abscisse,
-    sans espace vertical. Bordures extérieures uniquement.
-    Ticks X ADAPTATIFS sur le bas (sans libellé).
+    """Display 1 to 4 numeric features, one column each, on two rows.
+
+    - top (height 1): very thin horizontal box plot drawn by hand, without x ticks;
+    - bottom (height 3): grey histogram + optional smoothed curve (moving average).
+
+    Both panels of a column share the x axis, with no vertical gap and outer borders
+    only; the bottom x ticks adapt to the panel width.
+
+    Args:
+        df (pd.DataFrame): Data.
+        features (list[str]): 1 to 4 numeric features.
+        bins (int): Number of histogram bins.
+        figsize (tuple | None): Figure size (default: 5.5 inches per feature x 3).
+        smooth (bool): Draw the smoothed curve over the histogram.
+        x_min_px (int): Minimum spacing between x ticks, in pixels.
     """
     n = len(features)
     assert 1 <= n <= 4, "Passe entre 1 et 4 variables."
 
     if figsize is None:
-        figsize = (5.5 * n, 3)  # ~22x3 pour 4 features
+        figsize = (5.5 * n, 3)  # ~22x3 for 4 features
 
     fig, axes = plt.subplots(
         2,
@@ -69,18 +79,18 @@ def num_univariate_four(df,
         constrained_layout=False,
     )
 
-    # Uniformiser l'indexation quand n==1
+    # Same 2D indexing when there is a single feature
     if n == 1:
         axes = np.asarray(axes).reshape(2, 1)
 
-    outer_lw = 1.2  # bordures extérieures
+    outer_lw = 1.2  # width of the outer borders
 
     for i, feat in enumerate(features):
         x = df[feat].dropna().to_numpy()
         ax_top = axes[0, i]
         ax_bot = axes[1, i]
 
-        # ===== Bas : histogramme =====
+        # ===== Bottom: histogram =====
         counts, edges, _ = ax_bot.hist(
             x,
             bins=bins,
@@ -90,6 +100,7 @@ def num_univariate_four(df,
             alpha=0.95,
         )
         if smooth and counts.size > 5:
+            # Moving average of the bar heights (window ~ 1/35 of the bins)
             k = max(5, counts.size // 35)
             kernel = np.ones(k) / k
             centers = 0.5 * (edges[:-1] + edges[1:])
@@ -100,9 +111,9 @@ def num_univariate_four(df,
                 linewidth=1.4,
             )
 
-        # Ticks X ADAPTATIFS (avec nombres) uniquement en bas
+        # Adaptive x ticks (with numbers) on the bottom panel only
         _set_adaptive_xticks(ax_bot, x, fig, min_tick_px=x_min_px)
-        ax_bot.set_xlabel("")  # pas de libellé "titre" sous le graphe
+        ax_bot.set_xlabel("")  # no axis title under the chart
         ax_bot.tick_params(axis="x", which="both", bottom=True,
                            labelbottom=True)
 
@@ -110,7 +121,7 @@ def num_univariate_four(df,
         ax_bot.grid(True, axis="both", alpha=0.28, linewidth=0.6)
         ax_bot.tick_params(labelsize=11)
 
-        # Bordures extérieures : bas (left/right/bottom ON, top OFF)
+        # Outer borders, bottom panel (left/right/bottom on, top off)
         for s in ("left", "right", "bottom"):
             ax_bot.spines[s].set_visible(True)
             ax_bot.spines[s].set_linewidth(outer_lw)
@@ -119,12 +130,12 @@ def num_univariate_four(df,
 
         xmin, xmax = ax_bot.get_xlim()
 
-        # ===== Haut : boxplot manuel =====
+        # ===== Top: box plot drawn by hand =====
         ax_top.set_xlim(xmin, xmax)
         ax_top.set_ylim(0, 1)
         ax_top.set_title(feat, fontsize=18, pad=6)
 
-        # NE PAS supprimer les ticks partagés -> on cache juste ceux du haut
+        # Do NOT remove the shared ticks (that would remove them below too): just hide them here
         for lab in ax_top.get_xticklabels():
             lab.set_visible(False)
         ax_top.tick_params(
@@ -136,7 +147,7 @@ def num_univariate_four(df,
             labeltop=False,
         )
 
-        # Bordures extérieures : haut (left/right/top ON, bottom OFF)
+        # Outer borders, top panel (left/right/top on, bottom off)
         for s in ("left", "right", "top"):
             ax_top.spines[s].set_visible(True)
             ax_top.spines[s].set_linewidth(outer_lw)
@@ -153,7 +164,7 @@ def num_univariate_four(df,
             box_h = 0.32
             cap_h = 0.14
 
-            # moustaches + caps
+            # Whiskers + caps
             ax_top.hlines(y_bar, wlow, whigh, color="#6b6b6b", linewidth=1.4)
             ax_top.vlines(
                 [wlow, whigh],
@@ -163,7 +174,7 @@ def num_univariate_four(df,
                 linewidth=1.4,
             )
 
-            # boîte (Q1–Q3)
+            # Box (Q1-Q3)
             ax_top.add_patch(
                 plt.Rectangle(
                     (q1, y_bar - box_h / 2),
@@ -174,7 +185,7 @@ def num_univariate_four(df,
                     linewidth=1.0,
                 )
             )
-            # médiane
+            # Median line
             ax_top.vlines(
                 med,
                 y_bar - box_h / 2,
@@ -183,7 +194,7 @@ def num_univariate_four(df,
                 linewidth=1.3,
             )
 
-            # pastille de médiane
+            # Median value label
             ax_top.text(
                 med,
                 0.98,

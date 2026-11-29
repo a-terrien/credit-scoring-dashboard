@@ -1,7 +1,8 @@
-"""Tests de l'application Dash : page, accessibilité et appels à l'API.
+"""Tests of the Dash application: page, accessibility and calls to the API.
 
-Les callbacks sont déclenchés via le serveur Flask de Dash (comme le ferait le navigateur),
-l'API étant remplacée par une fausse réponse (monkeypatch) : le dashboard est testé seul.
+Callbacks are triggered through Dash's Flask server (as the browser would do).
+When needed the API is replaced by a fake answer (monkeypatch), so that the
+dashboard is tested on its own.
 """
 import pytest
 import requests
@@ -11,11 +12,12 @@ from credit_scoring.dashboard import app as dashboard
 
 @pytest.fixture
 def flask_client():
+    """Flask test client of the Dash server."""
     return dashboard.app.server.test_client()
 
 
 def call_callback(flask_client, outputs, inputs, state=()):
-    """Déclenche un callback Dash comme le ferait le navigateur."""
+    """Trigger a Dash callback by posting the same JSON request as the browser would."""
     deps = flask_client.get("/_dash-dependencies").get_json()
     first = outputs[0]
     key = next(d["output"] for d in deps if first in d["output"])
@@ -32,18 +34,20 @@ def call_callback(flask_client, outputs, inputs, state=()):
 
 
 def test_page_accessible(flask_client):
-    """WCAG 2.4.2 (titre de page) et langue déclarée."""
+    """WCAG 2.4.2 (page title) and declared page language (3.1.1)."""
     html = flask_client.get("/").get_data(as_text=True)
     assert "<title>Prêt à dépenser – Comprendre une décision de crédit</title>" in html
     assert '<html lang="fr">' in html
 
 
 def test_feuille_de_style(flask_client):
+    """The stylesheet is served and uses relative sizes and a visible focus."""
     css = flask_client.get("/assets/style.css").get_data(as_text=True)
-    assert "rem" in css and "outline" in css  # tailles relatives + focus visible
+    assert "rem" in css and "outline" in css  # relative sizes + visible focus
 
 
 def test_api_indisponible_affiche_une_alerte(flask_client, monkeypatch):
+    """If the API is down, the page shows an alert instead of crashing."""
     def api_down(*_args, **_kwargs):
         raise requests.ConnectionError("API arrêtée")
 
@@ -55,6 +59,7 @@ def test_api_indisponible_affiche_une_alerte(flask_client, monkeypatch):
 
 
 def test_filtre_des_clients(flask_client):
+    """The decision filter updates the drop-down and the client count."""
     clients = [{"client_id": 1, "probability": 0.1, "decision": "accordé"},
                {"client_id": 2, "probability": 0.7, "decision": "refusé"}]
     response = call_callback(flask_client, ["client-dd.options", "client-dd.value", "client-count.children"],
@@ -65,7 +70,7 @@ def test_filtre_des_clients(flask_client):
 
 
 def test_fiche_client_complete(flask_client, api_client, client_ids):
-    """Avec une vraie fiche renvoyée par l'API : jauge, carte de décision, facteurs, tableau."""
+    """With a real record returned by the API: gauge, decision card, factors, table."""
     client = api_client.get(f"/api/client/{client_ids['refusé']}").json()
     outputs = ["gauge.figure", "gauge-desc.children", "decision-card.children", "decision-card.className",
                "factors.figure", "factors-desc.children", "info-table.data"]
@@ -77,6 +82,7 @@ def test_fiche_client_complete(flask_client, api_client, client_ids):
 
 @pytest.mark.parametrize("group", ["tous", "similaires"])
 def test_comparaison(flask_client, api_client, client_ids, group):
+    """The comparison works with all clients and with the 50 similar clients."""
     client = api_client.get(f"/api/client/{client_ids['accordé']}").json()
     clients = api_client.get("/api/clients").json()
     outputs = ["distribution.figure", "distribution-desc.children", "scatter.figure", "scatter-desc.children"]

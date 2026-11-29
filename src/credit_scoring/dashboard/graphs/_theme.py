@@ -1,24 +1,24 @@
-"""Thème graphique accessible (WCAG 2.1).
+"""Accessible graphic theme (WCAG 2.1).
 
-- 1.4.1 Utilisation de la couleur : l'information n'est jamais portée par la couleur seule
-  (symboles, motifs, flèches et textes accompagnent chaque couleur).
-- 1.4.3 Contraste : toutes les couleurs ont un contraste ≥ 4,5:1 sur fond blanc.
-- Palette adaptée aux daltoniens (bleu / orange brûlé plutôt que vert / rouge).
+- 1.4.1 Use of colour: information is never carried by colour alone
+  (symbols, patterns, arrows and texts go with every colour).
+- 1.4.3 Contrast: every colour has a contrast ratio >= 4.5:1 on a white background.
+- Colour-blind friendly palette (blue / burnt orange rather than green / red).
 """
 from __future__ import annotations
 
 COLORS = {
-    "accorde": "#1f5fa8",   # bleu  – contraste 6,4:1
-    "refuse": "#a6400a",    # orange brûlé – contraste 6,2:1
-    "client": "#111111",    # noir – mise en évidence du client
-    "groupe": "#6b3fa0",    # violet – clients similaires, contraste 7,0:1
-    "neutre": "#595959",    # gris foncé – contraste 7,0:1
+    "accorde": "#1f5fa8",   # blue – contrast 6.4:1 (loan granted)
+    "refuse": "#a6400a",    # burnt orange – contrast 6.2:1 (loan refused)
+    "client": "#111111",    # black – highlights the selected client
+    "groupe": "#6b3fa0",    # purple – comparison group, contrast 7.0:1
+    "neutre": "#595959",    # dark grey – contrast 7.0:1
     "texte": "#1a1a1a",
     "fond": "#ffffff",
     "grille": "#d9d9d9",
 }
 
-# Symboles associés aux décisions (en plus de la couleur)
+# Marker symbols and text icons for each decision (in addition to colour)
 SYMBOLS = {"accordé": "circle", "refusé": "x"}
 ICONS = {"accordé": "✔", "refusé": "✖"}
 
@@ -26,7 +26,7 @@ FONT = dict(family="Arial, Helvetica, sans-serif", size=15, color=COLORS["texte"
 
 
 def base_layout(**kwargs) -> dict:
-    """Mise en page commune à tous les graphiques (texte lisible, fond blanc)."""
+    """Layout shared by every graph (readable font, white background); ``kwargs`` override it."""
     layout = dict(
         font=FONT,
         paper_bgcolor=COLORS["fond"],
@@ -39,4 +39,5 @@ def base_layout(**kwargs) -> dict:
 
 
 def decision_color(decision: str) -> str:
+    """Colour associated with a decision."""
     return COLORS["refuse"] if decision == "refusé" else COLORS["accorde"]

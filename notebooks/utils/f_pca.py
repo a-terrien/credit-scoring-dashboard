@@ -1,4 +1,7 @@
-# Repris de l'ancien projet P7 (my_packages/modules_pca.py)
+"""PCA plots: correlation circles, factorial planes and scree plot.
+
+Taken from the former P7 project (my_packages/modules_pca.py).
+"""
 import numpy as np
 import seaborn as sns
 import matplotlib.pyplot as plt
@@ -8,7 +11,16 @@ from matplotlib.collections import LineCollection
 palette = sns.color_palette("bright", 10)
 
 def display_circles(pca, n_comp, axis_ranks, labels=None, label_rotation=0, lims=None):
-    """Display correlation circles, one for each factorial plane"""
+    """Display correlation circles, one for each factorial plane.
+
+    Args:
+        pca (sklearn.decomposition.PCA): Fitted PCA.
+        n_comp (int): Number of components computed.
+        axis_ranks (list[tuple[int, int]]): Pairs of components to plot, e.g. [(0, 1), (2, 3)].
+        labels (list[str] | None): Feature names written at the end of the arrows.
+        label_rotation (float): Rotation of the labels.
+        lims (tuple | None): (xmin, xmax, ymin, ymax) of the chart.
+    """
     pcs = pca.components_
     # For each factorial plane
     for d1, d2 in axis_ranks: 
@@ -62,7 +74,17 @@ def display_circles(pca, n_comp, axis_ranks, labels=None, label_rotation=0, lims
             plt.show(block=False)
         
 def display_factorial_planes(X_projected, n_comp, pca, axis_ranks, labels=None, alpha=1, illustrative_var=None):
-    '''Display a scatter plot on a factorial plane, one for each factorial plane'''
+    '''Display a scatter plot of the individuals on each factorial plane.
+
+    Args:
+        X_projected (np.ndarray): Data projected on the components (``pca.transform(X)``).
+        n_comp (int): Number of components computed.
+        pca (sklearn.decomposition.PCA): Fitted PCA (for the explained variance).
+        axis_ranks (list[tuple[int, int]]): Pairs of components to plot.
+        labels (list[str] | None): Optional label of each point.
+        alpha (float): Point transparency.
+        illustrative_var (array-like | None): Optional variable used to colour the points.
+    '''
 
     # For each factorial plane
     for d1,d2 in axis_ranks:
@@ -104,7 +126,7 @@ def display_factorial_planes(X_projected, n_comp, pca, axis_ranks, labels=None, 
             #plt.show(block=False)
    
 def display_scree_plot(pca):
-    '''Display a scree plot for the pca'''
+    '''Display a scree plot: variance explained by each component (bars) and cumulated (red line).'''
 
     scree = pca.explained_variance_ratio_*100
     plt.bar(np.arange(len(scree))+1, scree)

@@ -1,11 +1,11 @@
-"""Mise en forme des informations client pour un public non expert."""
+"""Formatting of the client information for a non-expert audience (French labels and units)."""
 from __future__ import annotations
 
 import math
 
-MISSING = "Non renseigné"
+MISSING = "Non renseigné"  # shown instead of None / NaN
 
-# Traduction des catégories d'origine (anglais) du jeu de données
+# Translation of the original (English) categories of the Home Credit dataset
 TRANSLATIONS = {
     "education": {
         "Secondary / secondary special": "Secondaire",
@@ -51,7 +51,7 @@ TRANSLATIONS = {
     },
 }
 
-# Libellés et unités des informations affichées (ordre d'affichage)
+# (field, label, unit) of the information table, in display order
 INFO_FIELDS = [
     ("genre", "Genre", None),
     ("age", "Âge", "ans"),
@@ -70,7 +70,7 @@ INFO_FIELDS = [
     ("prix_bien", "Prix du bien financé", "money"),
 ]
 
-# Variables numériques proposées pour les comparaisons
+# Numeric variables offered in the comparison drop-down (field -> label)
 COMPARABLE = {
     "probability": "Probabilité de défaut",
     "age": "Âge (ans)",
@@ -82,22 +82,24 @@ COMPARABLE = {
 
 
 def is_missing(value) -> bool:
+    """True for None and NaN."""
     return value is None or (isinstance(value, float) and math.isnan(value))
 
 
 def format_number(value, unit: str | None = None) -> str:
-    """135000.0 → « 135 000 » ; 41.37 avec unit='ans' → « 41 ans »."""
+    """Format a number the French way: 135000.0 -> "135 000"; 41.37 with unit="ans" -> "41 ans"."""
     if is_missing(value):
         return MISSING
     if unit == "ans":
         return f"{value:.0f} ans"
     if unit == "%":
         return f"{value:.0%}".replace("%", " %")
-    number = f"{value:,.0f}".replace(",", " ")  # espace fine insécable
+    number = f"{value:,.0f}".replace(",", " ")  # thin non-breaking space as thousands separator
     return number
 
 
 def format_value(field: str, value) -> str:
+    """Format one field: translate categories, add units to numbers, handle missing values."""
     if is_missing(value):
         return MISSING
     if field in TRANSLATIONS:
@@ -109,10 +111,11 @@ def format_value(field: str, value) -> str:
 
 
 def info_rows(client: dict) -> list[dict]:
-    """Lignes « Information / Valeur » du tableau descriptif."""
+    """Rows "Information / Valeur" of the client information table."""
     return [{"Information": label, "Valeur": format_value(field, client.get(field))}
             for field, label, _ in INFO_FIELDS]
 
 
 def percent(value: float) -> str:
+    """0.494 -> "49 %" (French style, with a space before the sign)."""
     return f"{value * 100:.0f} %"

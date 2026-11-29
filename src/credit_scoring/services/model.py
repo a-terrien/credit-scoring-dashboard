@@ -1,12 +1,15 @@
-"""Service de scoring : chargement du modèle, prédictions et explications.
+"""Scoring service: loads the model, computes predictions and explains them.
 
-Les artefacts sont produits par le notebook ``09_models.ipynb`` dans le dossier
-``artifacts/`` (modifiable via la variable d'environnement ``CREDIT_ARTIFACTS_DIR``) :
+The artifacts are produced by the training pipeline (``credit_scoring.training``,
+or the notebook ``09_models.ipynb``) in the ``artifacts/`` folder. The folder can be
+changed with the ``CREDIT_ARTIFACTS_DIR`` environment variable:
 
-- ``model.joblib`` : pipeline scikit-learn (imputation, éventuelle standardisation, modèle) ;
-- ``model_metadata.json`` : seuil de décision, coûts métier, liste des variables, métriques ;
-- ``clients_features.parquet`` : variables du modèle pour l'échantillon de clients ;
-- ``clients_info.parquet`` : informations lisibles sur ces mêmes clients.
+- ``model.joblib``: scikit-learn pipeline (imputation, optional scaling, estimator);
+- ``model_metadata.json``: decision threshold, business costs, feature list, metrics;
+- ``clients_features.parquet``: model features for the sample of clients;
+- ``clients_info.parquet``: human-readable information about the same clients.
+
+This module is shared by the API (which serves it over HTTP) and the tests.
 """
 from __future__ import annotations
 
@@ -24,13 +27,14 @@ from sklearn.preprocessing import StandardScaler
 
 from credit_scoring.services.labels import feature_label
 
+# <project root>/artifacts (this file is src/credit_scoring/services/model.py)
 DEFAULT_ARTIFACTS_DIR = Path(__file__).resolve().parents[3] / "artifacts"
-N_SIMILAR = 50  # taille du groupe de clients similaires
+N_SIMILAR = 50  # size of the "similar clients" comparison group
 SIMILARITY_COLUMNS = ["age", "revenu_annuel", "montant_credit", "type_contrat"]
 
 
 def _clean(value):
-    """Convertit les valeurs numpy/NaN en types JSON (None pour les manquants)."""
+    """Convert numpy scalars and NaN into JSON-friendly Python values (NaN -> None)."""
     if value is None:
         return None
     if isinstance(value, (np.integer,)):
@@ -41,9 +45,15 @@ def _clean(value):
 
 
 class ScoringService:
-    """Charge les artefacts une seule fois et répond aux demandes de l'API."""
+    """Load the artifacts once and answer every request made by the API.
+
+    Everything that is expensive (loading the model, scoring the client sample,
+    building the SHAP explainer and the nearest-neighbour index) is done once,
+    in the constructor, so that each API call stays fast.
+    """
 
     def __init__(self, artifacts_dir: str | Path | None = None):
+        # Priority: explicit argument > environment variable > default folder
         self.artifacts_dir = Path(artifacts_dir or os.getenv("CREDIT_ARTIFACTS_DIR", DEFAULT_ARTIFACTS_DIR))
         self.model = joblib.load(self.artifacts_dir / "model.joblib")
         with open(self.artifacts_dir / "model_metadata.json", encoding="utf-8") as f:
@@ -53,21 +63,27 @@ class ScoringService:
 
         self.clients_features = pd.read_parquet(self.artifacts_dir / "clients_features.parquet")
         self.clients_info = pd.read_parquet(self.artifacts_dir / "clients_info.parquet")
+        # Make sure the columns are in the exact order the model was trained on
         self.clients_features = self.clients_features.reindex(columns=self.features)
 
-        # Probabilités pré-calculées pour l'échantillon de clients
+        # Default probabilities pre-computed once for the whole client sample
         self.clients_proba = pd.Series(
             self.model.predict_proba(self.clients_features)[:, 1], index=self.clients_features.index
         )
         self._init_explainer()
         self._fit_neighbors()
 
-    # ------------------------------------------------------------------ prédiction
+    # ------------------------------------------------------------------ prediction
     def decision(self, proba: float) -> str:
-        """Crédit refusé si la probabilité de défaut atteint le seuil métier."""
+        """Business rule: the loan is refused as soon as the default probability reaches the threshold."""
         return "refusé" if proba >= self.threshold else "accordé"
 
     def _to_frame(self, features: dict[str, float | None]) -> pd.DataFrame:
+        """Turn a ``{feature: value}`` dict into a one-row DataFrame in the model's column order.
+
+        Raises ``ValueError`` for unknown feature names (the API turns it into a 422 error).
+        Missing features become NaN and are imputed by the pipeline.
+        """
         unknown = sorted(set(features) - set(self.features))
         if unknown:
             raise ValueError(f"Variables inconnues : {', '.join(unknown[:10])}")
@@ -75,9 +91,11 @@ class ScoringService:
         return pd.DataFrame([row], columns=self.features).astype(float)
 
     def predict(self, features: dict[str, float | None], n_factors: int = 10) -> dict:
-        """Prédit la probabilité de défaut d'un client décrit par ses variables.
+        """Predict the default probability of a client described by their features.
 
-        Les variables absentes sont considérées comme manquantes et imputées par le pipeline.
+        Features that are not provided are treated as missing and imputed by the pipeline.
+        Returns the probability, the decision, the threshold and the ``n_factors`` main
+        explanatory factors.
         """
         X = self._to_frame(features)
         proba = float(self.model.predict_proba(X)[0, 1])
@@ -88,65 +106,68 @@ class ScoringService:
             "factors": self.local_factors(X, n_factors),
         }
 
-    # ------------------------------------------------------------------ explications
+    # ------------------------------------------------------------------ explanations
     def _init_explainer(self) -> None:
-        """Prépare le calcul des contributions (valeurs SHAP) des variables.
+        """Prepare the computation of feature contributions (SHAP values).
 
-        Le pipeline se décompose en un prétraitement (imputation, éventuelle standardisation)
-        et un estimateur final :
+        The pipeline is split into a preprocessing part (imputation, optional scaling)
+        and a final estimator:
 
-        - modèle linéaire (régression logistique) : la valeur SHAP d'une variable vaut
-          exactement ``coefficient × (valeur standardisée − moyenne)`` ; comme les variables
-          standardisées sont centrées, c'est ``coefficient × valeur standardisée`` ;
-        - modèle à base d'arbres (HistGradientBoosting, forêt…) : ``shap.TreeExplainer``
-          calcule les valeurs SHAP exactes à partir de la structure des arbres.
+        - linear model (logistic regression): the SHAP value of a feature is exactly
+          ``coefficient x (scaled value - mean)``; since scaled features are centred,
+          it is simply ``coefficient x scaled value``;
+        - tree-based model (HistGradientBoosting, random forest...): ``shap.TreeExplainer``
+          computes exact SHAP values from the structure of the trees.
 
-        Dans les deux cas, les contributions s'expriment en log-odds : une contribution
-        positive augmente le risque de défaut par rapport au client « moyen ».
+        In both cases contributions are expressed in log-odds: a positive contribution
+        increases the default risk compared with the "average" client.
         """
-        self._preprocess = self.model[:-1]
+        self._preprocess = self.model[:-1]  # every pipeline step except the estimator
         self._estimator = self.model[-1]
-        self._coef = getattr(self._estimator, "coef_", None)
+        self._coef = getattr(self._estimator, "coef_", None)  # only linear models have coef_
         self._tree_explainer = None
         if self._coef is None:
-            import shap  # import différé : inutile pour un modèle linéaire
+            import shap  # lazy import: not needed for a linear model
 
             self._tree_explainer = shap.TreeExplainer(self._estimator)
-        self._global = None
+        self._global = None  # global importance, computed lazily then cached
 
     @property
     def base_value(self) -> float:
-        """Score (log-odds) du client « moyen » : point de départ des contributions."""
+        """Score (log-odds) of the "average" client: the starting point of the contributions."""
         if self._coef is not None:
             return float(self._estimator.intercept_[0])
         expected = np.atleast_1d(self._tree_explainer.expected_value)
-        return float(expected[-1])
+        return float(expected[-1])  # last entry = positive class (default)
 
     def explain_method(self) -> str:
+        """Human-readable name of the explanation method (shown in the dashboard)."""
         if self._coef is not None:
             return "coefficients × valeurs standardisées (SHAP linéaire)"
         return "SHAP (TreeExplainer)"
 
     def _contributions(self, X: pd.DataFrame) -> np.ndarray:
-        """Matrice (clients × variables) des contributions SHAP, en log-odds."""
+        """Matrix (clients x features) of SHAP contributions, in log-odds."""
         Z = np.asarray(self._preprocess.transform(X), dtype=float)
         if self._coef is not None:
             return Z * self._coef[0]
         values = self._tree_explainer.shap_values(Z)
-        if isinstance(values, list):  # anciennes versions : une matrice par classe
+        # The output shape depends on the shap version and the model: normalise it
+        if isinstance(values, list):  # older versions: one matrix per class
             values = values[1]
         values = np.asarray(values)
-        if values.ndim == 3:  # (clients, variables, classes)
+        if values.ndim == 3:  # (clients, features, classes)
             values = values[:, :, 1]
         return values
 
     def local_factors(self, X: pd.DataFrame, n: int = 10) -> list[dict]:
-        """Les ``n`` variables qui pèsent le plus dans la décision pour un client.
+        """The ``n`` features that weigh the most in the decision for one client (local importance).
 
-        Une contribution positive augmente le risque par rapport à un client moyen.
+        Factors are sorted by absolute contribution. A positive contribution increases
+        the risk compared with an average client.
         """
         contributions = self._contributions(X)[0]
-        order = np.argsort(-np.abs(contributions))[:n]
+        order = np.argsort(-np.abs(contributions))[:n]  # largest |contribution| first
         raw = X.iloc[0]
         return [
             {
@@ -160,10 +181,11 @@ class ScoringService:
         ]
 
     def global_importance(self, n: int = 15) -> list[dict]:
-        """Importance globale : moyenne des |valeurs SHAP| sur l'échantillon de clients.
+        """Global importance: mean of |SHAP values| over the client sample.
 
-        Le sens indique l'effet d'une valeur élevée de la variable : il est donné par le signe
-        de la corrélation entre la valeur de la variable et sa contribution.
+        The direction tells the effect of a *high* value of the feature: it is given by
+        the sign of the correlation between the feature value and its contribution.
+        The result is cached because it requires SHAP values for every client.
         """
         if self._global is None:
             shap_values = self._contributions(self.clients_features)
@@ -171,7 +193,8 @@ class ScoringService:
             values = self.clients_features.to_numpy(dtype=float)
             direction = np.zeros(len(self.features))
             for j in range(len(self.features)):
-                ok = ~np.isnan(values[:, j])
+                ok = ~np.isnan(values[:, j])  # ignore missing values
+                # A correlation needs a few points and some variance on both sides
                 if ok.sum() > 2 and values[ok, j].std() > 0 and shap_values[ok, j].std() > 0:
                     direction[j] = np.corrcoef(values[ok, j], shap_values[ok, j])[0, 1]
             self._global = (importance, direction)
@@ -190,7 +213,12 @@ class ScoringService:
 
     # ------------------------------------------------------------------ clients
     def _fit_neighbors(self) -> None:
-        """Prépare la recherche des clients similaires (âge, revenu, crédit, type de contrat)."""
+        """Build the "similar clients" search (age, income, credit amount, contract type).
+
+        Income and credit amount are log-transformed (very skewed), every column is
+        standardised so that each criterion weighs the same, and a k-nearest-neighbours
+        index is fitted once.
+        """
         info = self.clients_info
         sim = pd.DataFrame({
             "age": info["age"],
@@ -200,33 +228,39 @@ class ScoringService:
         })
         sim = sim.fillna(sim.median())
         self._sim_matrix = StandardScaler().fit_transform(sim)
+        # +1 because the nearest neighbour of a client is the client itself
         self._neighbors = NearestNeighbors(n_neighbors=min(N_SIMILAR + 1, len(sim))).fit(self._sim_matrix)
 
     def client_ids(self) -> list[int]:
+        """Identifiers (SK_ID_CURR) of every client in the sample."""
         return [int(i) for i in self.clients_info.index]
 
     def has_client(self, client_id: int) -> bool:
+        """True if the client belongs to the sample served by the API."""
         return client_id in self.clients_info.index
 
     def similar_clients(self, client_id: int) -> list[int]:
-        """Identifiants des clients les plus proches (le client lui-même exclu)."""
+        """Identifiers of the closest clients (the client itself excluded)."""
         pos = self.clients_info.index.get_loc(client_id)
         _, idx = self._neighbors.kneighbors(self._sim_matrix[[pos]])
         ids = self.clients_info.index[idx[0]]
         return [int(i) for i in ids if i != client_id][:N_SIMILAR]
 
     def client_summary(self, client_id: int) -> dict:
+        """Probability, decision and descriptive information for one client."""
         proba = float(self.clients_proba.loc[client_id])
         info = {k: _clean(v) for k, v in self.clients_info.loc[client_id].items()}
         return {"client_id": int(client_id), "probability": proba, "decision": self.decision(proba), **info}
 
     def list_clients(self, decision: str | None = None) -> list[dict]:
+        """Summaries of every client, optionally filtered on the decision ("accordé" / "refusé")."""
         rows = [self.client_summary(cid) for cid in self.clients_info.index]
         if decision:
             rows = [r for r in rows if r["decision"] == decision]
         return rows
 
     def client_detail(self, client_id: int, n_factors: int = 10) -> dict:
+        """Full client record: summary + threshold + explanatory factors + similar clients."""
         X = self.clients_features.loc[[client_id]]
         return {
             **self.client_summary(client_id),
@@ -236,6 +270,7 @@ class ScoringService:
         }
 
     def model_info(self) -> dict:
+        """Model card: name, hyperparameters, threshold, costs, test metrics, global importance."""
         meta = self.metadata
         return {
             "model_name": meta["model_name"],
@@ -253,5 +288,5 @@ class ScoringService:
 
 @lru_cache(maxsize=1)
 def get_service() -> ScoringService:
-    """Instance unique du service (chargée au premier appel)."""
+    """Single shared instance of the service, created on first use (FastAPI dependency)."""
     return ScoringService()

@@ -1,3 +1,7 @@
+"""Bar charts of categorical / binary features with counts and percentages (1 to 4 per row)."""
+
+# Previous version of this module, kept commented out for reference.
+# The active code starts after this block.
 # from matplotlib import pyplot as plt
 # import numpy as np
 
@@ -79,12 +83,17 @@
 
 #     plt.tight_layout(w_pad=2.0)
 #     plt.show()
+# ----------------------------------------------------------------------------- active code
 import matplotlib.pyplot as plt
 import numpy as np
 
 
 def _bar_chart_on_ax(df, column, ax, title=None, show_ylabel=True):
-    """Fonction interne pour créer un graphique en barres sur un axe donné."""
+    """Draw the bar chart of ``column`` on an existing matplotlib axis (internal helper).
+
+    Bars are sorted by category value (NaN included) and annotated with the count
+    and the percentage of the total.
+    """
     value_counts = df[column].value_counts(dropna=False).sort_index()
     total = value_counts.sum()
     percentages = value_counts / total * 100
@@ -93,7 +102,7 @@ def _bar_chart_on_ax(df, column, ax, title=None, show_ylabel=True):
         value_counts.index.astype(str), value_counts.values, color="lightgrey"
     )
 
-    # Ajout des effectifs et pourcentages au-dessus des barres
+    # Count and percentage above each bar
     for i, bar in enumerate(bars):
         height = bar.get_height()
         label = f"{value_counts.iloc[i]:,}\n({percentages.iloc[i]:.1f}%)"
@@ -106,7 +115,7 @@ def _bar_chart_on_ax(df, column, ax, title=None, show_ylabel=True):
             fontsize=9,
         )
 
-    # Configuration de l'axe
+    # Axis titles and grid
     if title:
         ax.set_title(title, fontsize=12)
     ax.set_xlabel(column, fontsize=11)
@@ -119,9 +128,12 @@ def _bar_chart_on_ax(df, column, ax, title=None, show_ylabel=True):
 
 
 def bar_chart(df, column, title):
-    """
-    Affiche un histogramme avec les effectifs et pourcentages
-    pour une variable catégorielle ou binaire.
+    """Display a bar chart with counts and percentages for a categorical or binary feature.
+
+    Args:
+        df (pd.DataFrame): Data.
+        column (str): Feature to plot.
+        title (str): Chart title.
     """
     fig, ax = plt.subplots(figsize=(3.5, 3))
     _bar_chart_on_ax(df, column, ax, title)
@@ -130,7 +142,13 @@ def bar_chart(df, column, title):
 
 
 def plot_four_bar_charts(df, columns, figsize=(15, 3)):
-    """Affiche de 1 à 4 graphiques barres côte à côte."""
+    """Display 1 to 4 bar charts side by side, sharing the y axis.
+
+    Args:
+        df (pd.DataFrame): Data.
+        columns (list[str]): 1 to 4 features; unused panels are hidden.
+        figsize (tuple): Figure size.
+    """
     n = len(columns)
     if n == 0:
         return
@@ -141,7 +159,7 @@ def plot_four_bar_charts(df, columns, figsize=(15, 3)):
     for i, col in enumerate(columns):
         _bar_chart_on_ax(df, col, axes[i], title=col, show_ylabel=(i == 0))
 
-    # Masquer les axes non utilisés
+    # Hide the unused panels
     for j in range(n, 4):
         axes[j].axis("off")
 

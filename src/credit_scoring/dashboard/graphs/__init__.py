@@ -1,3 +1,4 @@
+"""Plotly figures of the dashboard; each builder returns ``(figure, text description)``."""
 from .comparison import build_distribution, build_scatter
 from .factors import build_factors
 from .gauge import build_gauge

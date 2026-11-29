@@ -1,4 +1,4 @@
-"""Jauge de la probabilité de défaut, avec le seuil de décision."""
+"""Gauge of the default probability, with the decision threshold."""
 from __future__ import annotations
 
 import plotly.graph_objects as go
@@ -7,8 +7,12 @@ from ._theme import COLORS, ICONS, base_layout, decision_color
 
 
 def build_gauge(probability: float, threshold: float, decision: str) -> tuple[go.Figure, str]:
-    """Renvoie la jauge et sa description textuelle (alternative accessible)."""
-    pct, seuil = probability * 100, threshold * 100
+    """Return the gauge and its text description (accessible alternative).
+
+    Below the threshold the background is blue, above it is orange; a black line
+    marks the threshold itself.
+    """
+    pct, seuil = probability * 100, threshold * 100  # displayed in %
     fig = go.Figure(go.Indicator(
         mode="gauge+number",
         value=pct,

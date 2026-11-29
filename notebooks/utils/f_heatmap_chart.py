@@ -1,3 +1,4 @@
+"""Seaborn correlation heatmap (signed or absolute), lower triangle only by default."""
 import numpy as np
 import seaborn as sns
 import matplotlib.pyplot as plt
@@ -7,28 +8,38 @@ def heatmap_chart(
     df,
     annot: bool = True,
     figsize=(20, 15),
-    abs_values: bool = False,  # << activer valeur absolue
-    fmt: str = ".2f",  # format des annotations
-    mask_upper: bool = True,  # triangle inférieur par défaut
-    square: bool = True,  # cellules carrées (comme img #2)
-    cmap_div: str = "coolwarm",  # palette pour corrélation signée
-    cmap_seq: str = "Blues",  # palette pour |corr|
+    abs_values: bool = False,  # plot |corr| instead of the signed correlation
+    fmt: str = ".2f",  # annotation format
+    mask_upper: bool = True,  # show the lower triangle only
+    square: bool = True,  # square cells
+    cmap_div: str = "coolwarm",  # diverging palette for signed correlations
+    cmap_seq: str = "Blues",  # sequential palette for |corr|
     vmin: float | None = None,
     vmax: float | None = None,
 ):
-    """
-    Affiche une heatmap de corrélations :
-    - si abs_values=True, on trace |corr| avec une palette séquentielle;
-    - sinon on trace la corrélation signée avec une palette divergente.
+    """Display a correlation heatmap.
+
+    - with ``abs_values=True``, |corr| is plotted with a sequential palette;
+    - otherwise the signed correlation is plotted with a diverging palette centred on 0.
+
+    Args:
+        df (pd.DataFrame): Data; its numeric columns are correlated.
+        annot (bool): Write the coefficient in each cell.
+        figsize (tuple): Figure size.
+        vmin, vmax (float | None): Colour scale bounds (defaults: -1/0 and 1).
+
+    Note:
+        Any DataFrame has ``select_dtypes``, so a correlation matrix passed as ``df``
+        is itself correlated again (the "else" branch is only reached for non-DataFrames).
     """
 
-    # 1) Corrélation (ou utiliser la matrice passée directement)
+    # 1) Correlation matrix (or use the given matrix directly)
     if hasattr(df, "select_dtypes"):
         corr = df.select_dtypes(include="number").corr()
     else:
         corr = df
 
-    # 2) Nettoyage
+    # 2) Drop rows / columns that are entirely NaN (e.g. constant features)
     if corr.isna().all().all():
         print("Aucune donnée de corrélation valide")
         return
@@ -37,23 +48,23 @@ def heatmap_chart(
         print("Aucune corrélation à afficher")
         return
 
-    # 3) Valeurs et style
+    # 3) Values and colour scale
     data = corr.abs() if abs_values else corr
     cmap = cmap_seq if abs_values else cmap_div
-    center = None if abs_values else 0  # pas de centre pour |corr|
+    center = None if abs_values else 0  # no centre for |corr|
     if vmin is None:
         vmin = 0 if abs_values else -1
     if vmax is None:
         vmax = 1
 
-    # 4) Masque triangle supérieur (incluant la diagonale)
+    # 4) Mask the upper triangle (diagonal included): the matrix is symmetric
     mask = None
     if mask_upper:
         mask = np.zeros_like(data, dtype=bool)
         mask[np.triu_indices_from(mask)] = True
 
-    # 5) Rendu “proche image #2”
-    with sns.axes_style("white"):  # arrière-plan blanc, grille légère
+    # 5) Rendering
+    with sns.axes_style("white"):  # white background
         fig, ax = plt.subplots(figsize=figsize)
         sns.heatmap(
             data,
@@ -65,7 +76,7 @@ def heatmap_chart(
             square=square,
             cbar=True,
             cbar_kws={"shrink": 0.85},
-            linewidths=1,  # grille visible
+            linewidths=1,  # visible cell borders
             linecolor="white",
             annot=annot,
             fmt=fmt,
@@ -76,7 +87,7 @@ def heatmap_chart(
             fontsize=18,
             pad=12,
         )
-        # lisibilité des labels comme sur l’image 2
+        # Readable tick labels
         ax.tick_params(axis="x", labelrotation=45)
         ax.tick_params(axis="y", labelrotation=0)
         fig.tight_layout()

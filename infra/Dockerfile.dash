@@ -1,5 +1,5 @@
-# Image du dashboard (Dash). Il n'embarque pas le modèle : il appelle l'API en HTTP,
-# à l'adresse donnée par la variable d'environnement API_BASE_URL.
+# Dashboard image (Dash). It does not ship the model: it calls the API over HTTP,
+# at the address given by the API_BASE_URL environment variable.
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -9,11 +9,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# 1) Dépendances du dashboard uniquement
+# 1) Dashboard dependencies only
 COPY src/credit_scoring/dashboard/requirements.txt ./requirements.txt
 RUN pip install -r requirements.txt
 
-# 2) Code du dashboard (styles compris, dans dashboard/assets)
+# 2) Dashboard code (styles included, in dashboard/assets)
 COPY src/credit_scoring/__init__.py ./src/credit_scoring/__init__.py
 COPY src/credit_scoring/dashboard ./src/credit_scoring/dashboard
 
@@ -22,5 +22,5 @@ USER appuser
 
 EXPOSE 8050
 
-# Gunicorn sert l'application Flask interne de Dash (« server ») sur le port imposé par Render.
+# Gunicorn serves Dash's internal Flask app ("server") on the port imposed by Render.
 CMD ["sh", "-c", "gunicorn credit_scoring.dashboard.app:server --workers 1 --threads 4 --bind 0.0.0.0:${PORT:-8050} --timeout 120 --access-logfile - --error-logfile -"]

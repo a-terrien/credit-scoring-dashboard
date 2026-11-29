@@ -1,4 +1,4 @@
-"""Comparaison d'un client avec l'ensemble des clients ou avec des clients similaires."""
+"""Compare a client with all clients or with similar clients (histogram and scatter plot)."""
 from __future__ import annotations
 
 import pandas as pd
@@ -8,6 +8,7 @@ from ._theme import COLORS, SYMBOLS, base_layout
 
 
 def _fmt(variable: str, value: float) -> str:
+    """Format a value with the unit suited to the variable (%, years, amount)."""
     if variable == "probability":
         return f"{value * 100:.0f} %"
     if variable in ("age", "anciennete_emploi"):
@@ -17,10 +18,13 @@ def _fmt(variable: str, value: float) -> str:
 
 def build_distribution(clients: pd.DataFrame, client: dict, variable: str, label: str,
                        group_name: str) -> tuple[go.Figure, str]:
-    """Histogramme de la variable dans le groupe, avec la position du client (trait + texte)."""
+    """Histogram of the variable in the group, with the client's position (dashed line + text).
+
+    The text description gives the client's percentile and the group median.
+    """
     values = clients[variable].dropna()
     if variable == "probability":
-        values = values * 100
+        values = values * 100  # shown in %
     fig = go.Figure(go.Histogram(
         x=values, nbinsx=30, marker=dict(color=COLORS["groupe"], line=dict(color="#ffffff", width=1)),
         hovertemplate="%{x}<br>%{y} clients<extra></extra>", name=group_name,
@@ -29,12 +33,12 @@ def build_distribution(clients: pd.DataFrame, client: dict, variable: str, label
     description = f"Valeur du client non renseignée pour « {label} »."
     if client_value is not None and len(values):
         shown = client_value * 100 if variable == "probability" else client_value
-        rank = (values < shown).mean()
+        rank = (values < shown).mean()  # share of the group below the client
         fig.add_vline(x=shown, line=dict(color=COLORS["client"], width=3, dash="dash"))
         fig.add_annotation(x=shown, y=1, yref="paper", text=f"▼ Ce client : {_fmt(variable, client_value)}",
                            showarrow=False, yanchor="bottom", font=dict(size=15, color=COLORS["client"]))
         median = values.median() / (100 if variable == "probability" else 1)
-        name = label.split(" (")[0]  # libellé sans l'unité
+        name = label.split(" (")[0]  # label without its unit
         description = (
             f"{name} du client : {_fmt(variable, client_value)}. "
             f"C'est plus que {rank * 100:.0f} % des {group_name.lower()} ({len(values)} clients), "
@@ -51,7 +55,7 @@ def build_distribution(clients: pd.DataFrame, client: dict, variable: str, label
 
 def build_scatter(clients: pd.DataFrame, client: dict, variable: str, label: str,
                   threshold: float) -> tuple[go.Figure, str]:
-    """Nuage de points variable × probabilité de défaut ; décision codée par couleur ET symbole."""
+    """Scatter plot variable x default probability; the decision is encoded by colour AND symbol."""
     fig = go.Figure()
     for decision in ("accordé", "refusé"):
         sub = clients[clients["decision"] == decision]
@@ -62,9 +66,10 @@ def build_scatter(clients: pd.DataFrame, client: dict, variable: str, label: str
             customdata=sub["client_id"],
             hovertemplate=f"Client %{{customdata}}<br>{label} : %{{x}}<br>Probabilité : %{{y:.0f}} %<extra></extra>",
         ))
+    # Horizontal line = decision threshold
     fig.add_hline(y=threshold * 100, line=dict(color=COLORS["client"], width=2, dash="dot"),
                   annotation_text=f"Seuil de décision ({threshold * 100:.0f} %)", annotation_position="top left")
-    if client.get(variable) is not None:
+    if client.get(variable) is not None:  # the selected client, as a big star on top
         fig.add_trace(go.Scatter(
             x=[client[variable]], y=[client["probability"] * 100], mode="markers+text", name="Ce client",
             marker=dict(symbol="star", size=22, color=COLORS["client"], line=dict(color="#ffffff", width=2)),

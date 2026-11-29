@@ -1,6 +1,6 @@
-# Blueprint Render : deux services web Docker, déployés depuis la branche main.
-# Déploiement continu : Render redéploie automatiquement à chaque push sur main qui modifie
-# le service concerné, uniquement si les vérifications GitHub (CI : flake8 + pytest + build Docker) sont au vert.
+# Render Blueprint: two Docker web services, deployed from the main branch.
+# Continuous deployment: Render redeploys automatically on every push to main that changes
+# the service, and only if the GitHub checks (CI: flake8 + pytest + Docker build) are green.
 services:
   - type: web
     name: scoring-credit-api
@@ -12,8 +12,8 @@ services:
     branch: main
     autoDeployTrigger: checksPass
     healthCheckPath: /api/health
-    # Ne reconstruire l'API que si son code, le modèle ou son image changent
-    # (un push de documentation ou de notebooks ne consomme pas de minutes de build)
+    # Rebuild the API only when its code, the model or its image change
+    # (a documentation or notebook push does not use build minutes)
     buildFilter:
       paths:
         - src/credit_scoring/__init__.py
@@ -33,7 +33,7 @@ services:
     plan: free
     branch: main
     autoDeployTrigger: checksPass
-    # Ne reconstruire le dashboard que si son code ou son image changent
+    # Rebuild the dashboard only when its code or its image change
     buildFilter:
       paths:
         - src/credit_scoring/__init__.py
@@ -42,10 +42,10 @@ services:
       ignoredPaths:
         - "**/*.md"
     envVars:
-      # Adresse publique de l'API, demandée à la création du Blueprint,
-      # ici https://scoring-credit-api-it9j.onrender.com/api (le nom court était déjà pris)
+      # Public address of the API, asked when the Blueprint was created,
+      # here https://scoring-credit-api-it9j.onrender.com/api (the short name was already taken)
       - key: API_BASE_URL
         sync: false
-      # L'offre gratuite met l'API en veille : le premier appel peut prendre ~1 minute
+      # The free plan puts the API to sleep: the first call may take ~1 minute
       - key: API_TIMEOUT
         value: "90"

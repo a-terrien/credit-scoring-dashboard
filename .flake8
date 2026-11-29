@@ -1,5 +1,5 @@
 [flake8]
-# Flake8 ne lit pas pyproject.toml : sa configuration est ici.
+# Flake8 does not read pyproject.toml: its configuration lives here.
 max-line-length = 120
 extend-ignore = E203, W503
 exclude = .git, .venv, venv, dist, build, notebooks

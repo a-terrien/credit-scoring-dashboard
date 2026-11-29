@@ -1,6 +1,8 @@
-# Anciennes versions (projet P7, 2023) des fonctions dont la signature
-# ou le résultat diffère de la version actuelle dans utils/.
-# Utilisé par les notebooks 02 à 09 pour garder leur comportement d'origine.
+"""Legacy versions (P7 project, 2023) of helpers whose signature or output differs from utils/.
+
+They are kept unchanged on purpose: notebooks 02 to 09 import them so that their
+results stay exactly reproducible. New code should use the current versions in utils/.
+"""
 import time
 from pathlib import Path
 
@@ -14,12 +16,13 @@ from .f_num_univariate import add_median_labels
 
 
 def import_data(df_name, path, client_id=None, bur_id=None):
-    """ Import dataframe
+    """ Import a CSV table, optionally filtered on client / bureau identifiers.
 
     Args:
-        df_name (str): CSV table's name
-        path (str): Path's name
-        client_id (list): List of client IDs to filter (optional)
+        df_name (str): CSV table's name (without extension)
+        path (str): Folder of the file
+        client_id (list): List of client IDs (SK_ID_CURR) to keep (optional)
+        bur_id (list): List of bureau credit IDs (SK_ID_BUREAU) to keep (optional)
 
     Returns:
         pd.DataFrame: Table's dataframe
@@ -39,13 +42,17 @@ def import_data(df_name, path, client_id=None, bur_id=None):
     return df
 
 def separate_feat_by_dtype(df):
-    """ Identify categorical, float, integer, time-related, and binary columns
+    """ Identify categorical, float, integer, time-related, binary, constant and all-NaN columns.
+
+    Binary, constant and all-NaN columns are detected first and excluded from the
+    dtype-based groups. Prints a summary.
 
     Args:
-        df (DATAFRAME.CORE.PANDAS): Dataframe to analyze
+        df (pd.DataFrame): Dataframe to analyze
 
     Returns:
-        LIST(s): categorical, float, integer, time-related, and binary lists
+        tuple[list[str], ...]: categorical, float, integer, time-related, binary,
+        constant and all-NaN column lists
     """
     null_ft = list(df.columns[df.isnull().all()])
     binary_ft = [ft for ft in df.columns if df[ft].nunique() == 2]
@@ -74,13 +81,13 @@ def separate_feat_by_dtype(df):
     return categorical_ft, float_ft, integer_ft, time_ft, binary_ft, constant_ft, null_ft
 
 def list_feat_by_dtype(df):
-    """_summary_
+    """ Count the columns of each type (same rules as ``separate_feat_by_dtype``).
 
     Args:
-        df (_type_): _description_
+        df (pd.DataFrame): Dataframe to analyze
 
     Returns:
-        _type_: _description_
+        pd.DataFrame: A single row with one count per type
     """
     # Identify categorical, float, integer, time-related, and binary columns
     null_ft = list(df.columns[df.isnull().all()])
@@ -97,7 +104,7 @@ def list_feat_by_dtype(df):
     integer_ft =  len(temp_df.select_dtypes(include=['int']).columns)
     time_ft =  len(temp_df.select_dtypes(include=['datetime64[ns]', 'timedelta64[ns]']).columns)
 
-    # Generate summary message
+    # One-row summary table
     type_df = pd.DataFrame([categorical_ft, float_ft, integer_ft, time_ft,
                             len(binary_ft), len(constant_ft), len(null_ft)],
                            index=['categorical', 'float', 'Integer', 'Time-related',
@@ -109,10 +116,10 @@ def info_table(df):
     """ Identify all general information for each column
 
     Args:
-        df (DATAFRAME.CORE.PANDAS): dataframe to analyze
+        df (pd.DataFrame): dataframe to analyze
 
     Returns:
-        DATAFRAME.CORE.PANDAS: general information per column 
+        pd.DataFrame: dtype, count, uniques, % missing and % duplicates per column 
     """
     listName = list(df.columns)
     listType = list(df.dtypes)
@@ -139,40 +146,49 @@ def missing_values_table(df):
     """ Identify number and percentage of missing values per column
 
     Args:
-        df (DATAFRAME.CORE.PANDAS): dataframe to analyze
+        df (pd.DataFrame): dataframe to analyze
 
     Returns:
-        DATAFRAME.CORE.PANDAS: dataframe with number and percentage of missing values per column
+        pd.DataFrame: dataframe with number and percentage of missing values per column
     """
-    # Total des valeurs manquantes
+    # Number of missing values per column
     mis_val = df.isnull().sum()
 
-    # Pourcentage de valeurs manquantes
+    # Percentage of missing values per column
     mis_val_percent = 100 * df.isnull().sum() / len(df)
 
-    # Création d'une table avec les résultats
+    # Put both in one table
     mis_val_table = pd.concat([mis_val, mis_val_percent], axis=1)
 
-    # Renommer les colonnes
+    # Rename the columns
     mis_val_table_ren_columns = mis_val_table.rename(
     columns = {0 : 'Valeurs Manquantes', 1 : '% des Valeurs Totales'})
 
-    # Trier la table par pourcentage de manquants en ordre décroissant
+    # Keep the columns with missing values, sorted by decreasing percentage
     mis_val_table_ren_columns = mis_val_table_ren_columns[
         mis_val_table_ren_columns.iloc[:,1] != 0].sort_values(
     '% des Valeurs Totales', ascending=False).round(1)
 
-    # Afficher un message d'information
+    # Short summary message
     print ("Le dataframe sélectionné a " + str(df.shape[1]) + " colonnes.\n"
     "Il y a " + str(mis_val_table_ren_columns.shape[0]) +
         " colonnes qui ont des valeurs manquantes.")
 
-    # Retourner le dataframe avec les informations manquantes
+    # Return the table of missing values
     return mis_val_table_ren_columns
 
 
 def bar_chart(df, feat, title_feat, figsize=(3,3), rotation=0):
-    # Une palette color-friendly
+    """ Bar chart of the category counts of ``feat``, annotated with counts and %.
+
+    Args:
+        df (pd.DataFrame): Data
+        feat (str): Categorical feature
+        title_feat (str): Chart title
+        figsize (tuple): Figure size
+        rotation (float): Rotation of the x tick labels and annotations
+    """
+    # A colour-blind friendly palette (option, not used)
     # cb_palette = sns.color_palette("Dark2", n_colors=df[feat].nunique())
 
     temp = df[feat].value_counts()
@@ -200,6 +216,13 @@ def bar_chart(df, feat, title_feat, figsize=(3,3), rotation=0):
 
 
 def plot_four_bar_charts(df, feats, figsize=(15, 3)):
+    """ Up to four bar charts of category counts side by side, annotated with counts and %.
+
+    Args:
+        df (pd.DataFrame): Data
+        feats (list[str]): Up to four categorical features; missing ones are reported
+        figsize (tuple): Figure size
+    """
     rows = 1
     cols = 4
     figsize = figsize
@@ -208,7 +231,7 @@ def plot_four_bar_charts(df, feats, figsize=(15, 3)):
     fig, axes = plt.subplots(rows, cols, figsize=figsize, sharex=False, sharey=False)
 
     for i, feat in enumerate(feats):
-        col = i  # Utilisez simplement l'index pour spécifier la colonne, car nous avons une seule ligne
+        col = i  # a single row of subplots: the index is the column
 
         if feat in df.columns:
             temp = df[feat].value_counts()
@@ -219,19 +242,19 @@ def plot_four_bar_charts(df, feats, figsize=(15, 3)):
 
             ax = sns.barplot(x='labels', y='values', data=df_temp, color='lightgray', ax=axes[col])
             #ax.set_title(feat.capitalize(), fontsize=14)
-            ax.set_xlabel(feat.capitalize(), fontsize=12)  # Supprime le label de l'axe x
+            ax.set_xlabel(feat.capitalize(), fontsize=12)  # feature name as the x axis label
             ax.set_ylabel('Count', fontsize=14)
 
             for index, value in enumerate(df_temp['values']):
                 ax.text(index, value, f"{value}\n({df_temp['percentage'][index]:.1f}%)",
                         ha='center', va='bottom', fontsize=10, color='black')
 
-            ax.set_xticklabels(ax.get_xticklabels(), rotation=0, ha='right')  # Rotation des étiquettes sur l'axe x
+            ax.set_xticklabels(ax.get_xticklabels(), rotation=0, ha='right')  # x tick labels
 
             if ax.get_legend():
-                ax.get_legend().remove()  # Supprime la légende si elle existe
+                ax.get_legend().remove()  # remove the legend if any
         else:
-            # Si la colonne n'existe pas dans le DataFrame, affiche un message d'erreur
+            # The column is not in the DataFrame: report it instead of failing
             print(f"La colonne {feat} n'existe pas dans le DataFrame.")
 
     plt.tight_layout()
@@ -239,6 +262,13 @@ def plot_four_bar_charts(df, feats, figsize=(15, 3)):
     
     
 def num_univariate_four(df, feature_list, figsize=(15, 3)):
+    """ Box plot (top) and histogram with KDE (bottom) for each feature, side by side.
+
+    Args:
+        df (pd.DataFrame): Data
+        feature_list (list[str]): Numeric features
+        figsize (tuple): Figure size
+    """
     sns.set_theme(style="whitegrid")
     num_features = len(feature_list)
 
@@ -262,7 +292,7 @@ def num_univariate_four(df, feature_list, figsize=(15, 3)):
                     linewidth=1.0,
                     ax=ax_boxplot)
 
-        # Displot
+        # Histogram with a kernel density estimate
         sns.histplot(data=df,
                      x=df[feature],
                      kde=True,
@@ -271,16 +301,23 @@ def num_univariate_four(df, feature_list, figsize=(15, 3)):
 
         add_median_labels(ax_boxplot)
 
-    # Déplacement du titre au milieu et en haut + suppression de l'espace entre les subplots
+    # Title space at the top, no gap between the two rows
     plt.subplots_adjust(top=.94, hspace=0.0)
 
-    # Ajout d'un titre général
+    # (no overall title)
     plt.show()   
     
     
     
 def heatmap_chart(df, annot=False, figsize=(20,15)):
-    #import matplotlib_inline
+    """ Heatmap of the Pearson correlations between numeric features (lower triangle).
+
+    Args:
+        df (pd.DataFrame): Data
+        annot (bool): Write the coefficient in each cell
+        figsize (tuple): Figure size
+    """
+    # import matplotlib_inline
     contingency = df.select_dtypes(include='number').corr()
     mask = np.zeros_like(contingency)
     mask[np.triu_indices_from(contingency)] = True
@@ -293,7 +330,7 @@ def heatmap_chart(df, annot=False, figsize=(20,15)):
                     center=0.5,
                     cbar=True,
                     linewidths=.5,
-                    cmap="coolwarm" #sns.cubehelix_palette(start=.9, rot=-.5, as_cmap=True) 
+                    cmap="coolwarm"  # alternative: sns.cubehelix_palette(start=.9, rot=-.5, as_cmap=True)
                     )
     plt.title("Heatmap des corrélations linéaires entre variables numériques\n", fontsize = 18)
     plt.show()

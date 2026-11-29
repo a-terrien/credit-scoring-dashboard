@@ -1,4 +1,4 @@
-"""Importance globale des variables du modèle."""
+"""Global feature importance of the model (mean |SHAP value| over the clients)."""
 from __future__ import annotations
 
 import plotly.graph_objects as go
@@ -7,8 +7,10 @@ from ._theme import COLORS, base_layout
 
 
 def build_importance(global_importance: list[dict], n: int = 10) -> tuple[go.Figure, str]:
+    """Horizontal bars of the ``n`` most influential features, with the direction of their effect."""
+    # Ascending order so that the most important feature is drawn on top
     items = sorted(global_importance[:n], key=lambda g: g["importance"])
-    up = ["augmente" in g["effect"] for g in items]
+    up = ["augmente" in g["effect"] for g in items]  # True: a high value increases the risk
     fig = go.Figure(go.Bar(
         x=[g["importance"] for g in items],
         y=[("↑ " if u else "↓ ") + g["label"] for g, u in zip(items, up)],

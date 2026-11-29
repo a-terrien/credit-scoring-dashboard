@@ -1,11 +1,20 @@
+"""Heatmap restricted to the features involved in at least one strong correlation."""
 from utils.f_heatmap_chart import heatmap_chart
 
 
-# Usage corrigé pour les corrélations élevées
 def show_high_correlations(df, threshold=0.9):
+    """Plot the correlations between the features that have |corr| >= ``threshold`` with another one.
+
+    Args:
+        df (pd.DataFrame): Data; only numeric columns are used.
+        threshold (float): Minimum absolute correlation.
+
+    Note:
+        ``heatmap_chart`` recomputes a correlation on the matrix it receives (see its note).
+    """
     correlation_matrix = df.select_dtypes(include="number").corr()
 
-    # Trouver les variables avec corrélations élevées
+    # Features involved in at least one pair above the threshold (upper triangle only)
     high_corr_vars = set()
     for i in range(len(correlation_matrix.columns)):
         for j in range(i + 1, len(correlation_matrix.columns)):

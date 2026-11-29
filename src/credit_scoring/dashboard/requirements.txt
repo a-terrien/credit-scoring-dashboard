@@ -1,6 +1,6 @@
-# Dépendances du dashboard (image Docker infra/Dockerfile.dash).
-# Le dashboard n'embarque pas le modèle : il appelle l'API en HTTP.
-# Versions figées identiques à poetry.lock, l'environnement dans lequel les tests passent.
+# Dashboard dependencies (Docker image infra/Dockerfile.dash).
+# The dashboard does not ship the model: it calls the API over HTTP.
+# Versions pinned to match poetry.lock, the environment in which the tests pass.
 dash==4.5.1
 plotly==5.24.1
 pandas==2.3.3

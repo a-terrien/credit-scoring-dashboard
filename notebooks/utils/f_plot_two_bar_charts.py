@@ -1,9 +1,19 @@
-# Repris de l'ancien projet P7 (my_packages/modules_visual.py)
+"""Two bar charts side by side with the count and % of each category.
+
+Taken from the former P7 project (my_packages/modules_visual.py).
+"""
 import pandas as pd
 import seaborn as sns
 import matplotlib.pyplot as plt
 
 def plot_two_bar_charts(df, feats, figsize=(15, 5)):
+    """Bar chart of the category counts for two features, annotated with counts and %.
+
+    Args:
+        df (pd.DataFrame): Data.
+        feats (list[str]): Two categorical features; missing ones are reported.
+        figsize (tuple): Figure size.
+    """
     rows = 1
     cols = 2
     figsize = figsize
@@ -12,7 +22,7 @@ def plot_two_bar_charts(df, feats, figsize=(15, 5)):
     fig, axes = plt.subplots(rows, cols, figsize=figsize, sharex=False, sharey=False)
 
     for i, feat in enumerate(feats):
-        col = i  # Utilisez simplement l'index pour spécifier la colonne, car nous avons une seule ligne
+        col = i  # a single row of subplots: the index is the column
 
         if feat in df.columns:
             temp = df[feat].value_counts()
@@ -23,19 +33,19 @@ def plot_two_bar_charts(df, feats, figsize=(15, 5)):
 
             ax = sns.barplot(x='labels', y='values', data=df_temp, color='lightgray', ax=axes[col])
             ax.set_title(feat.capitalize(), fontsize=14)
-            ax.set_xlabel("", fontsize=12)  # Supprime le label de l'axe x
+            ax.set_xlabel("", fontsize=12)  # no x axis label
             ax.set_ylabel('Count', fontsize=12)
 
             for index, value in enumerate(df_temp['values']):
                 ax.text(index, value, f"{value}\n({df_temp['percentage'][index]:.1f}%)",
                         ha='center', va='bottom', fontsize=10, color='black')
 
-            ax.set_xticklabels(ax.get_xticklabels(), rotation=90, ha='right')  # Rotation des étiquettes sur l'axe x
+            ax.set_xticklabels(ax.get_xticklabels(), rotation=90, ha='right')  # vertical x tick labels
 
             if ax.get_legend():
-                ax.get_legend().remove()  # Supprime la légende si elle existe
+                ax.get_legend().remove()  # remove the legend if any
         else:
-            # Si la colonne n'existe pas dans le DataFrame, affiche un message d'erreur
+            # The column is not in the DataFrame: report it instead of failing
             print(f"La colonne {feat} n'existe pas dans le DataFrame.")
 
     plt.tight_layout()

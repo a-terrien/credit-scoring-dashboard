@@ -1,12 +1,13 @@
+"""Load the raw CSV tables of the Home Credit dataset from ``PATH_INPUT``."""
 from time import time
 from .f_paths import PATH_INPUT
 from pandas import read_csv
 
-# Récupération automatique des noms de fichiers CSV (sans l'extension)
+# Names (without extension) of every CSV file available in the input folder
 file_names = [file.stem for file in PATH_INPUT.glob("*.csv")]
 
 
-# Fonction de chargement d’un fichier CSV
+# Previous version, which also returned the name (kept for reference)
 # def import_data(name):
 #     file_path = PATH_INPUT / f"{name}.csv"
 #     start = time()
@@ -20,6 +21,14 @@ file_names = [file.stem for file in PATH_INPUT.glob("*.csv")]
 #         return name, None
 
 def import_data(name):
+    """Load ``<PATH_INPUT>/<name>.csv`` and print its loading time and shape.
+
+    Args:
+        name (str): Table name without the ``.csv`` extension.
+
+    Returns:
+        pd.DataFrame | None: The table, or None if it could not be read.
+    """
     file_path = PATH_INPUT / f"{name}.csv"
     start = time()
     try:

@@ -1,26 +1,29 @@
+"""Bar chart of value counts and percentages for one categorical column."""
+
 import matplotlib.pyplot as plt
 
 
 def bar_chart(df, column, title):
     """
-    Affiche un histogramme avec les effectifs et pourcentages pour une
-    variable catégorielle ou binaire.
+    Plot the count and percentage of each value of a categorical or
+    binary column (NaN included, values sorted by label).
 
     Args:
-        df (pd.DataFrame): le DataFrame à analyser
-        column (str): le nom de la colonne à afficher
-        title (str): le titre du graphique
+        df (pd.DataFrame): DataFrame to analyse.
+        column (str): name of the column to plot.
+        title (str): chart title.
     """
     value_counts = df[column].value_counts(dropna=False).sort_index()
     total = value_counts.sum()
     percentages = value_counts / total * 100
 
-    # Création du graphique
+    # Build the chart
     _, ax = plt.subplots(figsize=(3, 3))
     bars = ax.bar(
         value_counts.index.astype(str), value_counts.values, color="lightgrey"
     )
 
+    # Write "count (pct%)" just above each bar
     for i, bar in enumerate(bars):
         height = bar.get_height()
         label = f"{value_counts.iloc[i]:,} ({percentages.iloc[i]:.1f}%)"

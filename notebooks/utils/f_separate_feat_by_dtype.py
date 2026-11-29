@@ -1,9 +1,22 @@
+"""Split the columns of a DataFrame into mutually exclusive type groups and summarise them."""
 import numpy as np
 import re
 
 
 def separate_feat_by_dtype(df):
-    # Listes mutuellement exclusives
+    """Assign each column to exactly one group, testing the rules in order.
+
+    Order: only NaN > constant > date/time > binary > float > integer > categorical
+    (the first matching rule wins, so the groups form a partition of the columns).
+
+    Args:
+        df (pd.DataFrame): Data.
+
+    Returns:
+        tuple[list[str], ...]: categorical, float, integer, time, binary, constant
+        and all-NaN column names.
+    """
+    # Mutually exclusive lists
     categorical_ft, float_ft, integer_ft = [], [], []
     time_ft, binary_ft, constant_ft, null_ft = [], [], [], []
 
@@ -17,12 +30,12 @@ def separate_feat_by_dtype(df):
             null_ft.append(col)
             continue
 
-        # 2) Constant (une seule valeur, NaN inclus)
+        # 2) Constant (a single value, NaN counted as a value)
         if s.nunique(dropna=False) == 1:
             constant_ft.append(col)
             continue
 
-        # 3) Time-related (datetime64 OU objet ressemblant à YYYY-MM-DD)
+        # 3) Time-related (datetime64 OR text that looks like YYYY-MM-DD in > 80 % of a sample)
         if np.issubdtype(s.dtype, np.datetime64):
             time_ft.append(col)
             continue
@@ -35,12 +48,12 @@ def separate_feat_by_dtype(df):
                 time_ft.append(col)
                 continue
 
-        # 4) Binary = exactement 2 valeurs distinctes (hors NaN)
+        # 4) Binary = exactly 2 distinct values (NaN excluded)
         if s.dropna().nunique() == 2:
             binary_ft.append(col)
             continue
 
-        # 5) Numérique (float vs integer)
+        # 5) Numeric (float vs integer)
         if np.issubdtype(s.dtype, np.floating):
             float_ft.append(col)
             continue
@@ -48,7 +61,7 @@ def separate_feat_by_dtype(df):
             integer_ft.append(col)
             continue
 
-        # 6) Sinon: catégorielle
+        # 6) Otherwise: categorical
         categorical_ft.append(col)
 
     return (
@@ -63,6 +76,12 @@ def separate_feat_by_dtype(df):
 
 
 def summarize_features(df, assert_partition=True):
+    """Print how many columns fall into each group of ``separate_feat_by_dtype``.
+
+    Args:
+        df (pd.DataFrame): Data.
+        assert_partition (bool): Check that every column was counted exactly once.
+    """
     categorical_ft, float_ft, integer_ft, time_ft, binary_ft, \
         constant_ft, null_ft = separate_feat_by_dtype(df)
 

@@ -1,4 +1,4 @@
-"""Facteurs explicatifs d'une décision (importance locale)."""
+"""Explanatory factors of one decision (local feature importance, SHAP)."""
 from __future__ import annotations
 
 import plotly.graph_objects as go
@@ -7,12 +7,14 @@ from ._theme import COLORS, base_layout
 
 
 def _short(label: str, width: int = 55) -> str:
+    """Truncate long labels so that the bars keep enough room."""
     return label if len(label) <= width else label[: width - 1] + "…"
 
 
 def build_factors(factors: list[dict]) -> tuple[go.Figure, str]:
-    """Barres horizontales : ↑ augmente le risque (orange, hachuré), ↓ le diminue (bleu, plein)."""
-    factors = sorted(factors, key=lambda f: abs(f["contribution"]))  # plus important en haut
+    """Horizontal bars: ↑ increases the risk (orange, hatched), ↓ decreases it (blue, solid)."""
+    # Plotly draws the first bar at the bottom: sort ascending so the largest is on top
+    factors = sorted(factors, key=lambda f: abs(f["contribution"]))
     up = [f["contribution"] > 0 for f in factors]
     fig = go.Figure(go.Bar(
         x=[f["contribution"] for f in factors],
@@ -34,6 +36,7 @@ def build_factors(factors: list[dict]) -> tuple[go.Figure, str]:
         showlegend=False,
     ))
 
+    # Text alternative: the three main factors in each direction
     hausse = [f["label"] for f in reversed(factors) if f["contribution"] > 0][:3]
     baisse = [f["label"] for f in reversed(factors) if f["contribution"] < 0][:3]
     description = (

@@ -1,12 +1,15 @@
-"""Traduction des noms de variables techniques en libellés lisibles (français).
+"""Translate technical feature names into readable (French) labels.
 
-Les variables du modèle combinent une source (préfixe), une variable de base
-et une agrégation (suffixe), par exemple ``PREV_AMT_ANNUITY_MEAN``
-→ « Demandes précédentes : annuité (moyenne) ».
+The model features combine a source (prefix), a base variable and an aggregation
+(suffix), for example ``PREV_AMT_ANNUITY_MEAN``
+-> "Demandes précédentes : annuité (moyenne)".
+
+The labels are shown to the client relationship managers in the dashboard,
+which is why they are in French.
 """
 from __future__ import annotations
 
-# Variables les plus fréquentes ou les plus influentes
+# Base variables: the most frequent or the most influential ones
 BASE_LABELS = {
     "EXT_SOURCE_1": "Score externe n°1",
     "EXT_SOURCE_2": "Score externe n°2",
@@ -74,7 +77,7 @@ BASE_LABELS = {
     "PAYMENT_DIFF": "Écart échéance − montant payé",
 }
 
-# Variables catégorielles encodées en one-hot : préfixe → libellé de la catégorie
+# One-hot encoded categorical variables: column prefix -> label of the category
 CATEGORY_LABELS = {
     "OCCUPATION_TYPE": "Profession",
     "ORGANIZATION_TYPE": "Secteur d'activité",
@@ -100,6 +103,7 @@ CATEGORY_LABELS = {
     "STATUS": "Statut mensuel",
 }
 
+# Source table of an aggregated feature (first part of the name)
 PREFIX_LABELS = {
     "PREV": "Demandes précédentes",
     "APPROVED": "Demandes acceptées",
@@ -112,6 +116,7 @@ PREFIX_LABELS = {
     "CC": "Carte de crédit",
 }
 
+# Aggregation applied to the base variable (last part(s) of the name)
 SUFFIX_LABELS = {
     "MEAN": "moyenne",
     "MAX": "maximum",
@@ -124,19 +129,27 @@ SUFFIX_LABELS = {
 
 
 def feature_label(name: str) -> str:
-    """Renvoie un libellé lisible pour un nom de variable du modèle."""
+    """Return a readable label for a model feature name.
+
+    Steps: exact match, then strip the source prefix, then strip the aggregation
+    suffixes, then look up the remaining base variable (or one-hot category).
+    Unknown names fall back to a cleaned-up version of the name itself.
+    """
     if name in BASE_LABELS:
         return BASE_LABELS[name]
 
+    # 1. Source prefix (e.g. PREV_, BURO_)
     parts = name.split("_")
     source = PREFIX_LABELS.get(parts[0])
     if source:
         parts = parts[1:]
 
+    # 2. Aggregation suffixes, possibly several (e.g. _MEAN, _MAX)
     aggregations = []
     while parts and parts[-1] in SUFFIX_LABELS:
         aggregations.insert(0, SUFFIX_LABELS[parts.pop()])
 
+    # 3. Base variable, or one-hot category "<CATEGORY>_<value>"
     base = "_".join(parts)
     base_label = BASE_LABELS.get(base)
     if base_label is None:
@@ -144,7 +157,7 @@ def feature_label(name: str) -> str:
         if category:
             value = base[len(category) + 1:].replace("_", " ")
             base_label = f"{CATEGORY_LABELS[category]} = {value}"
-        else:
+        else:  # unknown variable: keep it readable anyway
             base_label = base.replace("_", " ").lower().capitalize()
 
     label = f"{source} : {base_label.lower()}" if source else base_label

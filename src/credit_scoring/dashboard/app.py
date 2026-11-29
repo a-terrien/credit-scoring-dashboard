@@ -1,17 +1,18 @@
-"""Dashboard « Prêt à dépenser » : comprendre et expliquer une décision de crédit.
+""""Prêt à dépenser" dashboard: understand and explain a credit decision.
 
-Destiné aux chargés de relation client. Le dashboard n'a pas de modèle : il interroge
-l'API de scoring (variable d'environnement ``API_BASE_URL``).
+Intended for client relationship managers. The dashboard holds no model: it calls
+the scoring API (``API_BASE_URL`` environment variable) for every number it shows.
+All on-screen texts are in French, the language of the users.
 
-Parcours utilisateur :
-1. choisir un client (recherche par identifiant, filtre par décision) ;
-2. lire la décision et la probabilité de défaut (jauge + phrase explicative) ;
-3. comprendre pourquoi (facteurs qui augmentent / diminuent le risque) ;
-4. consulter les informations du client ;
-5. le comparer à l'ensemble des clients ou à des clients similaires ;
-6. comprendre le fonctionnement général du modèle.
+User journey (one section of the page each):
+1. pick a client (search by identifier, filter on the decision);
+2. read the decision and the default probability (gauge + explanatory sentence);
+3. understand why (factors that increase / decrease the risk);
+4. look at the client's information;
+5. compare the client with all clients or with similar clients;
+6. understand how the model works overall.
 
-Lancement local (depuis 02_LOCAL_PROJECT, avec l'API démarrée) :
+Run locally (from 02_LOCAL_PROJECT, with the API running):
     python -m credit_scoring.dashboard.app
 """
 from __future__ import annotations
@@ -34,21 +35,24 @@ from credit_scoring.dashboard.graphs import (
 )
 from credit_scoring.dashboard.graphs._theme import ICONS, base_layout
 
+# Configuration (overridable with environment variables on Render)
 TITLE = "Prêt à dépenser – Comprendre une décision de crédit"
 API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000/api")
-API_TIMEOUT = float(os.getenv("API_TIMEOUT", "30"))
+API_TIMEOUT = float(os.getenv("API_TIMEOUT", "30"))  # seconds; the free Render API may be waking up
 API_ERROR = ("L'API de scoring ne répond pas ({}). Vérifiez qu'elle est démarrée "
              "puis rechargez la page.")
 
 
 # ----------------------------------------------------------------------------- API
 def api_get(path: str, **params):
+    """GET ``API_BASE_URL + path`` and return the decoded JSON (raises on HTTP errors)."""
     response = requests.get(f"{API_BASE_URL}{path}", params=params, timeout=API_TIMEOUT)
     response.raise_for_status()
     return response.json()
 
 
 def empty_figure(message: str = "Sélectionnez un client") -> go.Figure:
+    """Blank placeholder figure with a centred message (before a client is chosen)."""
     fig = go.Figure()
     fig.update_layout(**base_layout(
         height=250, xaxis=dict(visible=False), yaxis=dict(visible=False),
@@ -57,9 +61,9 @@ def empty_figure(message: str = "Sélectionnez un client") -> go.Figure:
     return fig
 
 
-# ----------------------------------------------------------------------------- mise en page
+# ----------------------------------------------------------------------------- layout
 def graph_figure(graph_id: str, caption_id: str, title: str) -> html.Figure:
-    """Graphique accompagné d'une légende textuelle (alternative accessible, WCAG 1.1.1)."""
+    """Graph plus a text caption describing it (accessible text alternative, WCAG 1.1.1)."""
     return html.Figure([
         dcc.Graph(id=graph_id, figure=empty_figure(), config={"displaylogo": False, "responsive": True}),
         html.Figcaption(id=caption_id, children=""),
@@ -67,6 +71,12 @@ def graph_figure(graph_id: str, caption_id: str, title: str) -> html.Figure:
 
 
 def build_layout() -> html.Div:
+    """Static structure of the page: a header, six numbered sections and a footer.
+
+    The ``dcc.Store`` components keep the API answers in the browser so that each
+    one is fetched only once; ``dcc.Interval`` triggers the first load right after
+    the page is displayed.
+    """
     return html.Div([
         dcc.Store(id="clients-store"),
         dcc.Store(id="model-store"),
@@ -79,7 +89,7 @@ def build_layout() -> html.Div:
                    "la décision d'octroi d'un crédit et à situer un client par rapport aux autres.",
                    className="intro"),
         ]),
-        html.Div(id="alerte", className="alerte", role="alert"),
+        html.Div(id="alerte", className="alerte", role="alert"),  # error message, read by screen readers
 
         html.Main([
             html.Section([
@@ -168,20 +178,27 @@ def build_layout() -> html.Div:
 
 # ----------------------------------------------------------------------------- application
 def create_dash_app() -> dash.Dash:
+    """Create the Dash application: page title, language, layout and callbacks."""
     app = dash.Dash(__name__, title=TITLE)
-    app.index_string = app.index_string.replace("<html>", '<html lang="fr">')  # langue de la page
+    # Declare the page language for screen readers (WCAG 3.1.1)
+    app.index_string = app.index_string.replace("<html>", '<html lang="fr">')
     app.layout = build_layout()
     register_callbacks(app)
     return app
 
 
 def register_callbacks(app: dash.Dash) -> None:
+    """Wire the interactivity: each callback recomputes some outputs when its inputs change.
+
+    Flow: page load -> client list + model card -> selected client -> client sections
+    (decision, factors, information) and comparison graphs.
+    """
     @app.callback(
         Output("clients-store", "data"), Output("model-store", "data"), Output("alerte", "children"),
         Input("init", "n_intervals"),
     )
     def load_data(_n):
-        """Chargement initial (après affichage de la page, pour ne pas bloquer le démarrage)."""
+        """Initial load, after the page is displayed so that start-up is not blocked by the API."""
         try:
             return api_get("/clients"), api_get("/model"), ""
         except requests.RequestException as exc:
@@ -192,6 +209,7 @@ def register_callbacks(app: dash.Dash) -> None:
         Input("clients-store", "data"), Input("decision-filter", "value"), State("client-dd", "value"),
     )
     def update_client_list(clients, decision, current):
+        """Fill the client drop-down according to the decision filter; keep the current client if possible."""
         clients = clients or []
         if decision != "tous":
             clients = [c for c in clients if c["decision"] == decision]
@@ -206,6 +224,7 @@ def register_callbacks(app: dash.Dash) -> None:
         Input("client-dd", "value"), prevent_initial_call=True,
     )
     def load_client(client_id):
+        """Fetch the full record of the selected client from the API."""
         if client_id is None:
             return None, ""
         try:
@@ -220,6 +239,7 @@ def register_callbacks(app: dash.Dash) -> None:
         Input("client-store", "data"),
     )
     def show_client(client):
+        """Sections 2 to 4: gauge, decision card, explanatory factors and information table."""
         if not client:
             return empty_figure(), "", "", "decision", empty_figure(), "", []
         decision, proba, threshold = client["decision"], client["probability"], client["threshold"]
@@ -237,6 +257,7 @@ def register_callbacks(app: dash.Dash) -> None:
             html.P("Le seuil tient compte du fait qu'accorder un crédit à un client qui ne rembourse pas "
                    "coûte environ 10 fois plus cher que refuser un bon client.", className="aide"),
         ]
+        # CSS class of the card: coloured border + icon
         css = "decision accorde" if decision == "accordé" else "decision refuse"
         return gauge, gauge_desc, card, css, factors, factors_desc, info_rows(client)
 
@@ -247,6 +268,7 @@ def register_callbacks(app: dash.Dash) -> None:
         State("clients-store", "data"),
     )
     def show_comparison(client, variable, group, clients):
+        """Section 5: position of the client among all clients or among the 50 most similar ones."""
         if not client or not clients:
             return empty_figure(), "", empty_figure(), ""
         df = pd.DataFrame(clients)
@@ -257,7 +279,8 @@ def register_callbacks(app: dash.Dash) -> None:
             group_name = "Clients"
         label = COMPARABLE[variable]
         dist, dist_desc = build_distribution(df, client, variable, label, group_name)
-        x_var = "revenu_annuel" if variable == "probability" else variable  # abscisse du nuage
+        # x axis of the scatter plot (the y axis is always the probability)
+        x_var = "revenu_annuel" if variable == "probability" else variable
         scatter, scatter_desc = build_scatter(df, client, x_var, COMPARABLE[x_var], client["threshold"])
         return dist, dist_desc, scatter, scatter_desc
 
@@ -266,6 +289,7 @@ def register_callbacks(app: dash.Dash) -> None:
         Input("model-store", "data"),
     )
     def show_model(model):
+        """Section 6: how the model works (metrics in plain words + global importance)."""
         if not model:
             return "", empty_figure("Modèle indisponible"), ""
         m = model["test_metrics"]
@@ -287,7 +311,7 @@ def register_callbacks(app: dash.Dash) -> None:
         return text, fig, desc
 
 
-# Entrées pour Gunicorn (``credit_scoring.dashboard.app:server``) et exécution locale
+# Entry points: Gunicorn in production (``credit_scoring.dashboard.app:server``) and local run
 app = create_dash_app()
 server = app.server
 

@@ -1,31 +1,38 @@
+"""Table of the columns that contain missing values, with their count and percentage."""
 from concurrent.futures import ThreadPoolExecutor
 from IPython.display import display, HTML
 from pandas import DataFrame
 
 
-# Fonction pour afficher un tableau des valeurs manquantes
 def missing_values_table(df, max_workers=12):
-    """
-    Analyse et affiche les colonnes avec valeurs manquantes (parallélisé).
+    """List the columns that contain missing values (columns processed in parallel).
+
+    Args:
+        df (pd.DataFrame): Data to analyse.
+        max_workers (int): Number of threads.
+
+    Returns:
+        pd.DataFrame: One row per column with missing values (name, count, % of rows),
+        sorted by decreasing percentage; empty if there is no missing value.
     """
     total_cols = df.shape[1]
     total_rows = len(df)
 
-    # Fonction qui calcule pour une seule colonne
     def analyze_column(col):
+        """(name, count, %) for one column, or None if it has no missing value."""
         missing = df[col].isna().sum()
         if missing > 0:
             return (col, missing, round(100 * missing / total_rows, 1))
         return None
 
-    # ThreadPoolExecutor pour paralléliser l’analyse colonne par colonne
+    # One task per column, run in parallel
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         results = list(executor.map(analyze_column, df.columns))
 
-    # Filtrage des colonnes avec valeurs manquantes
+    # Keep only the columns that have missing values
     missing_data = [r for r in results if r is not None]
 
-    # Si aucune valeur manquante
+    # No missing value at all: return an empty table
     if not missing_data:
         display(HTML(f"Le dataframe sélectionné a \
             <b>{total_cols}</b> colonnes.<br>"))
@@ -34,7 +41,7 @@ def missing_values_table(df, max_workers=12):
         return DataFrame(columns=["Valeurs Manquantes",
                                   "% des Valeurs Totales"])
 
-    # Construction du DataFrame résultat
+    # Build the result table
     missing_df = DataFrame(
         missing_data,
         columns=["Description", "Valeurs Manquantes", "% des Valeurs Totales"],
@@ -42,7 +49,7 @@ def missing_values_table(df, max_workers=12):
     missing_df = missing_df.sort_values(by="% des Valeurs Totales",
                                         ascending=False)
 
-    # Affichage
+    # Short summary displayed above the table
     display(HTML(f"Le dataframe sélectionné a \
         <b>{total_cols}</b> colonnes.<br>"))
     display(

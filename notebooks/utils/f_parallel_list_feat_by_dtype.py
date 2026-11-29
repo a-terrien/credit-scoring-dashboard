@@ -1,17 +1,23 @@
+"""Count the column types of several tables at once (one row per table)."""
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pandas import concat, DataFrame, to_numeric
 import numpy as np
 
 
-# Version parallèle sur df_dict
 def parallel_list_feat_by_dtype(df_dict, max_workers=12):
-    """
-    Applique list_feat_by_dtype en parallèle sur tous les DataFrames de
-    df_dict
+    """Apply ``list_feat_by_dtype`` in parallel to every DataFrame of ``df_dict``.
+
+    Args:
+        df_dict (dict[str, pd.DataFrame]): Tables by name.
+        max_workers (int): Number of threads.
+
+    Returns:
+        pd.DataFrame: One row of counts per table, with a ``table`` column.
     """
     results = []
 
     def process_table(name, df):
+        """Type counts of one table, labelled with its name."""
         temp_df = list_feat_by_dtype(df)
         temp_df["table"] = name
         return temp_df
@@ -28,9 +34,14 @@ def parallel_list_feat_by_dtype(df_dict, max_workers=12):
 
 
 def list_feat_by_dtype(df):
-    """
-    Analyse les types de colonnes dans un DataFrame avec détection corrigée
-    des entiers.
+    """Count the columns of each type in a DataFrame.
+
+    Integers stored as floats (because of NaN) or as text are counted as integers.
+    Note: unlike ``separate_feat_by_dtype``, a binary column is also counted in its
+    dtype group, so the counts may add up to more than the number of columns.
+
+    Returns:
+        pd.DataFrame: A single row with one count per type.
     """
     result = {
         "categorical": 0,
@@ -56,19 +67,19 @@ def list_feat_by_dtype(df):
             result["Constant"] += 1
             continue
 
-        # Binary
+        # Binary (no `continue`: also counted in its dtype group below)
         if series.dropna().nunique() == 2:
             result["Binary"] += 1
 
-        # Categorical
+        # Text columns: truly categorical, or numbers stored as text
         if dtype == "object":
             converted = to_numeric(series.dropna(), errors="coerce")
 
             if converted.isna().any():
-                # Certaines valeurs ne sont pas numériques ➤ vrai object
+                # Some values are not numeric -> real categorical column
                 result["categorical"] += 1
             else:
-                # Toutes les valeurs sont numériques
+                # Every value is numeric: integer or float stored as text
                 if np.all(np.mod(converted.values, 1) == 0):
                     result["Integer"] += 1
                 else:
