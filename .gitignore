@@ -83,3 +83,6 @@ notebooks/column_types.json
 notebooks/nul
 notebooks/Cell output*
 notebooks/utils/__pycache__/
+
+# Training pipeline: candidate models (not promoted), exported outside artifacts/
+artifacts_candidate/

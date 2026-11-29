@@ -29,8 +29,11 @@ Projet OpenClassrooms *Implémentez un modèle de scoring* (parcours Data Scient
    - découpage stratifié 80 / 20, recherche d’hyperparamètres en validation croisée, **seuil choisi sur les
      prédictions hors-pli** (le test ne sert qu’une fois) ;
    - 4 algorithmes (Dummy, régression logistique, Random Forest, HistGradientBoosting), chacun testé avec **SMOTE**
-     et avec la **pondération des classes** ;
-   - interprétabilité **SHAP** globale et locale ; contrôle du data leakage.
+     et avec la **pondération des classes** ; SMOTE n’est retenu que s’il gagne de plus d’une erreur standard
+     (**règle 1-SE**, Breiman et al., 1984) ;
+   - interprétabilité **SHAP** globale et locale ; contrôle du data leakage ;
+   - ces étapes sont aussi disponibles sous forme de **pipeline d’entraînement** reproductible
+     (`src/credit_scoring/training/`), lancé en une commande (voir plus bas).
 4. **Mise en production** : API FastAPI et dashboard Dash séparés, tests pytest, intégration continue GitHub Actions,
    déploiement sur Render.
 5. **Surveillance** (`notebooks/10`) : analyse du data drift avec Evidently entre `application_train` (référence) et
@@ -58,8 +61,9 @@ chaque notebook et les kernels Kaggle réutilisés sont décrits dans [notebooks
 ├── src/credit_scoring/
 │   ├── api/                   # API FastAPI          → README et requirements.txt dédiés
 │   ├── dashboard/             # dashboard Dash       → README et requirements.txt dédiés
-│   └── services/              # chargement du modèle, prédictions, SHAP, libellés français
-├── tests/                     # 54 tests pytest (services, API, dashboard)
+│   ├── services/              # chargement du modèle, prédictions, SHAP, libellés français
+│   └── training/              # pipeline d'entraînement (comparaison, seuil, MLflow, export)
+├── tests/                     # 69 tests pytest (services, API, dashboard, entraînement)
 ├── .github/workflows/         # intégration continue
 ├── pyproject.toml / poetry.lock   # dépendances (Poetry)
 ├── docker-compose.yml         # API + dashboard en local avec Docker
@@ -74,13 +78,14 @@ Prérequis : Python 3.11 et [Poetry](https://python-poetry.org/) 2.x.
 
 ```bash
 cd 02_LOCAL_PROJECT
-poetry install --with dev               # API, dashboard et tests
+poetry install --with dev               # API, dashboard, tests et pipeline d'entraînement
 poetry install --with dev,notebooks     # + notebooks (MLflow, SHAP, Evidently, imbalanced-learn…)
 source .venv/bin/activate               # l'environnement est créé dans .venv/
 ```
 
 Les données Kaggle *Home Credit Default Risk* vont dans `data/input/` (voir [DATA_NOTICE.md](DATA_NOTICE.md)).
-Elles ne sont nécessaires que pour les notebooks : l’API et le dashboard n’utilisent que `artifacts/`.
+Elles ne sont nécessaires que pour les notebooks et le pipeline d’entraînement : l’API et le dashboard n’utilisent
+que `artifacts/`.
 
 ---
 
@@ -111,12 +116,42 @@ mlflow ui --backend-store-uri sqlite:///mlflow.db    # puis http://127.0.0.1:500
 À la fin du notebook 09, le modèle portant l’alias `champion` est rechargé depuis le registre, vérifié, puis exporté
 dans `artifacts/` pour l’API.
 
+### Pipeline d’entraînement
+
+Le pipeline reprend les étapes de modélisation du notebook 09 (mêmes paramètres, mêmes graines aléatoires) sous
+forme de modules Python : il se relance en **une commande**, sans ouvrir Jupyter, par exemple quand l’analyse de
+dérive signale que les données ont changé.
+
+```bash
+poetry run python -m credit_scoring.training --quick     # vérification sur 12 000 clients (~15 min)
+poetry run python -m credit_scoring.training             # entraînement complet (~40 min)
+poetry run python -m credit_scoring.training --promote   # ... et remplacement du modèle de l'API
+poetry run python -m credit_scoring.training --help      # toutes les options
+```
+
+| Étape | Module | Ce qui est fait |
+|---|---|---|
+| 1. Données | `data.py` | lecture de `data/output/df_train.parquet` (notebook 08), découpage stratifié 80 / 20, contrôle du data leakage |
+| 2. Comparaison | `models.py` | 4 algorithmes × (SMOTE, pondération), validation croisée à 3 plis, coût métier + règle 1-SE |
+| 3. Affinage | `pipeline.py` | recherche autour des meilleurs hyperparamètres du meilleur algorithme |
+| 4. Modèle final | `metrics.py`, `pipeline.py` | seuil choisi sur les prédictions hors-pli (5 plis), entraînement final, évaluation unique sur le test |
+| 5. Registre | `pipeline.py` | enregistrement d'une nouvelle version dans le registre MLflow `credit-scoring-model` |
+| 6. Export | `export.py` | modèle rechargé depuis le registre, exporté avec 1 000 clients au format lu par l'API |
+
+**Promotion du modèle.** Par défaut, la nouvelle version reçoit l’alias **`challenger`** et est exportée dans
+`artifacts_candidate/` (non versionné) : le modèle de l’API n’est pas modifié. On compare alors les deux versions
+dans MLflow ; avec `--promote`, la nouvelle version devient **`champion`** et remplace `artifacts/`. Il reste à
+commiter `artifacts/` : la CI vérifie le modèle, puis Render redéploie l’API.
+
 ### Tests et qualité du code
 
 ```bash
-pytest          # 54 tests
+pytest          # 69 tests (dont 15 pour le pipeline d'entraînement, sur des données synthétiques)
 flake8 src tests
 ```
+
+Les tests du pipeline l’exécutent de bout en bout sur un petit jeu de données synthétique, avec une base MLflow
+temporaire (environ 30 secondes), puis vérifient que l’API sait charger le modèle exporté.
 
 ---
 
@@ -124,7 +159,8 @@ flake8 src tests
 
 - **GitHub Actions** (`.github/workflows/python-app.yml`) : à chaque push, installation de l’environnement avec
   Poetry, vérification du style (flake8), exécution des tests, puis construction des deux images Docker et vérification
-  que l’API démarre.
+  que l’API démarre. Elle s’exécute aussi sur chaque **pull request** vers `main` : une évolution est développée sur
+  une branche, vérifiée par la CI, puis fusionnée.
 - **Render** (`render.yaml`, Blueprint) : une image Docker par application (`infra/Dockerfile.api`,
   `infra/Dockerfile.dash`), chacune avec ses propres dépendances (`requirements.txt` de l’application). Render
   redéploie automatiquement à chaque push sur `main`, **uniquement si la CI est verte** (`autoDeployTrigger:
