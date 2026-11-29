@@ -5,6 +5,8 @@ Les chiffres sont ceux du notebook 09 (version 3 du modèle dans le registre MLf
 
 # Note méthodologique – Modèle de scoring crédit « Prêt à dépenser »
 
+*Audrey Terrien — décembre 2026 — projet OpenClassrooms « Implémentez un modèle de scoring »*
+
 **Objectif :** prédire la probabilité qu'un client ne rembourse pas son crédit, et en déduire une décision
 (crédit accordé ou refusé) **explicable** au client par le chargé de relation.
 
@@ -94,12 +96,14 @@ que de la méthode.
 | Random Forest | 0,588 | **0,535** |
 | HistGradientBoosting | 0,512 | **0,513** |
 
-*(meilleur coût métier moyen par client en validation croisée, plus bas = mieux ; écart-type entre plis ≈ 0,006 à 0,013)*
+*(meilleur coût métier moyen par client en validation croisée à 3 plis, plus bas = mieux)*
 
 La pondération l'emporte nettement pour la régression logistique et la forêt aléatoire. Pour le HistGradientBoosting,
-SMOTE est devant de 0,001, bien moins que la variation d'un pli à l'autre : c'est une égalité. Une **règle de
-simplicité**, fixée dans le notebook, tranche : SMOTE n'est retenu que s'il gagne de plus d'un écart-type. La
-**pondération des classes** est donc retenue : elle ne crée pas de clients artificiels, n'alourdit pas l'entraînement
+SMOTE est devant de 0,001. Pour trancher, on applique la **règle de l'erreur standard** (*one-standard-error rule*,
+Breiman et al., 1984 ; Hastie, Tibshirani et Friedman, 2009, section 7.10) : on retient la solution la plus simple
+dont le coût ne dépasse pas celui de la meilleure de plus d'une erreur standard, $SE = s/\sqrt{K}$, où $s$ est
+l'écart-type des scores des $K$ plis. Ici, $SE = 0{,}0066$ pour la meilleure combinaison avec SMOTE : l'écart de
+0,001 n'est pas significatif. La **pondération des classes** est donc retenue : elle ne crée pas de clients artificiels, n'alourdit pas l'entraînement
 (SMOTE double presque la taille des données) et garde des probabilités directement interprétables. Le cas a été
 vérifié dans le registre MLflow : avec SMOTE (version 2), le modèle obtenait le même coût sur le test, mais avec un
 seuil de 0,09, signe que SMOTE n'avait presque aucun effet et qu'il fallait le compenser par le seuil.
@@ -289,3 +293,9 @@ des nouveaux clients. Actions proposées en production :
    de savoir si la dérive dégrade vraiment le modèle ;
 4. en cas de dégradation, **réentraîner** sur des données récentes et comparer les versions dans MLflow avant de
    changer l'alias `champion`.
+
+**Références.** L. Breiman, J. Friedman, R. Olshen, C. Stone, *Classification and Regression Trees*, Wadsworth, 1984
+(règle de l'erreur standard) · T. Hastie, R. Tibshirani, J. Friedman, *The Elements of Statistical Learning*, 2e éd.,
+Springer, 2009, section 7.10 (validation croisée, règle 1-SE) · S. Lundberg, S.-I. Lee, « A Unified Approach to
+Interpreting Model Predictions », *NeurIPS*, 2017 (SHAP) · N. Chawla et al., « SMOTE: Synthetic Minority Over-sampling
+Technique », *JAIR*, 2002.
