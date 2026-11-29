@@ -1,8 +1,9 @@
 [project]
 name = "credit-scoring-dashboard"
 version = "0.1.0"
-description = "API FastAPI + dashboard Dash de scoring crédit"
-license = { file = "LICENSE" }
+description = "Scoring crédit Prêt à dépenser : pipeline d'entraînement (MLflow), API FastAPI et dashboard Dash"
+license = "MIT"
+license-files = ["LICENSE"]
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [
@@ -62,10 +63,6 @@ build-backend = "poetry.core.masonry.api"
 [tool.pytest.ini_options]
 addopts = "-q --maxfail=1 --disable-warnings"
 testpaths = ["tests"]
-markers = [
-    "slow: tests lents (exclus en CI rapide)",
-    "e2e: tests end-to-end (API, dashboard)",
-]
 
 [tool.ruff]
 line-length = 120

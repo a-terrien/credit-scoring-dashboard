@@ -11,7 +11,10 @@ elles ne sont **pas redistribuées** dans ce dépôt.
   `credit_card_balance.csv`, `HomeCredit_columns_description.csv`, `sample_submission.csv`). Pour reproduire le projet,
   les télécharger depuis Kaggle (après acceptation des conditions) et les placer dans ce dossier.
 - `data/output/` : `df_train.parquet` et `df_test.parquet`, produits par le notebook 08.
-- `mlflow.db`, `mlartifacts/` : base et artefacts MLflow, recréés en exécutant le notebook 09.
+- `mlflow.db`, `mlartifacts/` : base et artefacts MLflow, recréés par le notebook 09 ou par le pipeline
+  d’entraînement (`python -m credit_scoring.training`).
+- `artifacts_candidate/`, `registre/` : modèle candidat non promu et raccourcis lisibles vers les versions MLflow,
+  produits par le pipeline.
 
 ## Ce qui est versionné
 

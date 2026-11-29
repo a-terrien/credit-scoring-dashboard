@@ -24,7 +24,7 @@ organismes, demandes précédentes, remboursements, cartes de crédit, crédits 
 |---|---|---|
 | Exploration | Analyse de chacune des 9 tables : valeurs manquantes, distributions, lien avec la cible | 01 à 07 |
 | Préparation des variables | Agrégation de l'historique par client (moyenne, min, max, somme, variance), ratios métier (annuité / crédit, part de la vie en emploi…), encodage one-hot, suppression des variables constantes et des variables corrélées à plus de 0,9 entre elles → **458 variables** | 08 |
-| Modélisation | Comparaison de 4 algorithmes, traitement du déséquilibre, optimisation d'un coût métier, choix du seuil, interprétabilité, suivi dans MLflow | 09 |
+| Modélisation | Comparaison de 4 algorithmes, traitement du déséquilibre, optimisation d'un coût métier, choix du seuil, interprétabilité, suivi dans MLflow | 09 + pipeline |
 | Surveillance | Analyse du data drift avec Evidently | 10 |
 
 La préparation des variables reprend le kernel Kaggle *LightGBM with simple features* et le dépôt
@@ -63,6 +63,12 @@ autour des meilleurs réglages (9 combinaisons du taux d'apprentissage et du nom
 **Suivi des expériences avec MLflow :** chaque essai est enregistré (paramètres, coût métier, AUC, accuracy, temps
 d'entraînement). Le modèle final est enregistré dans le **registre de modèles** (`credit-scoring-model`, alias
 `champion`) ; l'API utilise exactement ce modèle, exporté depuis le registre.
+
+**Pipeline d'entraînement reproductible :** les étapes du notebook 09 sont aussi disponibles sous forme de modules
+Python (`src/credit_scoring/training/`), relancés en une commande (`python -m credit_scoring.training`) avec les
+mêmes réglages. La nouvelle version est enregistrée avec l'alias `challenger` ; elle ne devient `champion`, et ne
+remplace le modèle de l'API, qu'après comparaison (option `--promote`). Quinze tests exécutent ce pipeline de bout en
+bout, sur des données synthétiques, à chaque pull request.
 
 ![Registre MLflow : versions 1 à 3 du modèle, seuils et alias champion](captures/mlflow_registre_recadre.png)
 
@@ -202,7 +208,7 @@ Importance d'une variable = moyenne des |valeurs SHAP| sur les clients.
 | 6 | Prix du bien / montant du crédit | diminue le risque |
 | 7 | Retards de paiement passés | augmente le risque |
 
-![Graphique SHAP beeswarm : effet de chaque variable selon sa valeur](figures/shap_beeswarm.png)
+![Graphique SHAP beeswarm : effet de chaque variable selon sa valeur](figures/shap_beeswarm.png){style="max-height:52mm"}
 
 *Chaque point est un client : à droite, la variable augmente le risque ; la couleur indique une valeur élevée (rose) ou faible (bleu).*
 
@@ -212,7 +218,7 @@ Pour chaque client, l'API renvoie les 10 variables qui pèsent le plus dans **sa
 (client accordé, probabilité de défaut 11,6 %) : un bon score externe n°2 (−0,68) et n°1 (−0,26) et un niveau d'études
 supérieur (−0,17) l'emportent sur une annuité élevée (+0,15).
 
-![Explication SHAP d'un client accordé (waterfall)](figures/shap_client_accorde.png)
+![Explication SHAP d'un client accordé (waterfall)](figures/shap_client_accorde.png){style="max-height:52mm"}
 
 *Explication d'un autre client accordé (probabilité de défaut 4 %) : en partant de la valeur moyenne, chaque variable déplace le score ; les scores externes élevés le font baisser.*
 
@@ -225,25 +231,44 @@ motifs en plus des couleurs (accessibilité WCAG), pour que le chargé de relati
 
 **Limites :**
 
-- **Hypothèse de coût 10:1** : elle n'a pas été validée par le métier ; le seuil et le choix du modèle en dépendent
-  directement.
-- **Recherche d'hyperparamètres limitée** (sous-échantillon de 30 %, peu de combinaisons par algorithme), pour
-  rester compatible avec un ordinateur portable.
+- **Hypothèse de coût 10:1**, non validée par le métier, alors que le seuil et le choix du modèle en dépendent.
+- **Recherche d'hyperparamètres limitée** (30 % des données, peu de combinaisons), pour tenir sur un portable.
 - **Équité :** le modèle refuse davantage les jeunes (51 % de refus chez les 18-29 ans contre 14 % chez les 60-69 ans),
   ce qui suit le taux de défaut réel (11 % contre 5 %), mais laisse passer plus de défauts chez les seniors (56 % non
   détectés). Le genre fait partie des variables importantes : son usage doit être validé au regard de la
   réglementation (non-discrimination).
-- **Scores externes** : ce sont les variables les plus influentes, mais leur construction est inconnue (boîte noire
-  fournie par des organismes tiers).
+- **Scores externes** : les variables les plus influentes, mais construites par des tiers (boîte noire).
+
+**État de l'art : des coûts propres à chaque client.** Notre coût est *dépendant de la classe* : une erreur sur
+un défaut coûte toujours 10, quel que soit le crédit. La littérature récente recommande des coûts *dépendant de
+l'exemple* (Bahnsen et al., 2014 ; Petrides et al., 2022 ; Xiao et al., 2025 ; Ballegeer et al., 2025), qui tiennent
+compte du montant $A_i$ du crédit demandé par le client $i$ :
+
+$$C_i(\text{FN}) = A_i \cdot \text{LGD} \qquad C_i(\text{FP}) = r_i + C_{\text{alt}}, \quad C_{\text{alt}} = -\bar r\,\pi_0 + \bar A \cdot \text{LGD} \cdot \pi_1$$
+
+où LGD est la part du crédit perdue en cas de défaut (0,75 chez Ballegeer et al.), $r_i$ le gain perdu en refusant
+un bon client, $\pi_0$ et $\pi_1$ les taux de bons et de mauvais payeurs, $\bar r$ et $\bar A$ le gain et le montant
+moyens (coût d'un client « de remplacement »). Le modèle est évalué, voire directement entraîné, sur le coût attendu
+moyen, avec $s_i$ la probabilité de défaut prédite :
+
+$$\text{AEC} = \frac{1}{n}\sum_{i=1}^{n} \Big[\, y_i\,(1 - s_i)\,A_i\,\text{LGD} + (1 - y_i)\, s_i\, C_i(\text{FP}) \Big]$$
+
+Notre ratio 10:1 revient à supposer $A_i \cdot \text{LGD} \approx 10 \times C_i(\text{FP})$ pour tous les clients. Les
+données contiennent le montant (`AMT_CREDIT`) et l'annuité (`AMT_ANNUITY`), qui permettraient d'estimer $A_i$ et
+$r_i$. Deux réserves : Ballegeer et al. montrent que ces modèles donnent des explications SHAP moins stables, en
+tension avec l'objectif de transparence ; et les mesures fondées sur le profit, comme l'*expected maximum profit*
+(Verbraken et al., 2014), traitent la LGD comme incertaine plutôt que fixe.
 
 **Pistes d'amélioration :**
 
-- valider la fonction de coût avec le métier (coûts réels moyens d'un défaut et d'un refus) ;
+- valider la fonction de coût avec le métier, puis passer à des **coûts par client** (montant, LGD, gain perdu) et à
+  un apprentissage sensible au coût de chaque exemple ;
 - tester **LightGBM**, plus rapide, pour élargir la recherche (Optuna) ;
 - **réduire le nombre de variables** (par exemple aux 100 plus importantes selon SHAP) : modèle plus rapide, plus
   stable et plus simple à expliquer ;
 - **calibrer les probabilités** pour qu'une probabilité de 20 % corresponde réellement à 20 % de défauts ;
-- mesurer l'équité (taux de refus et d'erreurs par groupe) et la suivre en production.
+- mesurer l'équité (taux de refus et d'erreurs par groupe) et la suivre en production ;
+- **déclencher le pipeline d'entraînement automatiquement** (chaque mois, ou sur alerte de dérive).
 
 ---
 
@@ -265,10 +290,9 @@ dérivent. Deux analyses : les 120 colonnes de la demande, puis les **20 variabl
 ### 7.2 Résultats
 
 - **9 variables sur 120 dérivent (7,5 %)** : pas de dérive globale.
-- Elles se rangent en trois familles :
-  - les **demandes au bureau de crédit** (sur 3 mois : 0,36 ; sur 1 mois : 0,28) ;
-  - les **montants** (prix du bien 0,21, crédit 0,21, annuité 0,16), plus faibles chez les nouveaux clients ;
-  - le **type de contrat** (0,15) : les crédits renouvelables passent de 9,5 % à 0,9 % des demandes.
+- Trois familles dérivent : les **demandes au bureau de crédit** (3 mois : 0,36 ; 1 mois : 0,28), les **montants**
+  (prix du bien et crédit 0,21, annuité 0,16), plus faibles, et le **type de contrat** (0,15) : les crédits
+  renouvelables passent de 9,5 % à 0,9 % des demandes.
 - Les **scores externes**, les 3 variables les plus importantes du modèle, sont **stables** (0,03 à 0,06).
 - Parmi les 20 variables les plus importantes du modèle, **2** dérivent : l'annuité (0,16) et surtout le **rapport
   annuité / montant du crédit** (0,58), 5e variable du modèle. Les nouveaux crédits se remboursent plus vite : l'annuité
@@ -291,11 +315,19 @@ des nouveaux clients. Actions proposées en production :
 2. **alerter** si une variable du top 20 SHAP dépasse le seuil, ou si plus de 30 % des variables dérivent ;
 3. **suivre les performances réelles** (AUC, coût métier) dès que les remboursements sont connus : c'est le seul moyen
    de savoir si la dérive dégrade vraiment le modèle ;
-4. en cas de dégradation, **réentraîner** sur des données récentes et comparer les versions dans MLflow avant de
-   changer l'alias `champion`.
+4. en cas de dégradation, **réentraîner** avec le pipeline sur des données récentes : la nouvelle version arrive
+   en `challenger`, et n'est promue `champion` que si elle fait mieux que la version en production.
 
 **Références.** L. Breiman, J. Friedman, R. Olshen, C. Stone, *Classification and Regression Trees*, Wadsworth, 1984
 (règle de l'erreur standard) · T. Hastie, R. Tibshirani, J. Friedman, *The Elements of Statistical Learning*, 2e éd.,
 Springer, 2009, section 7.10 (validation croisée, règle 1-SE) · S. Lundberg, S.-I. Lee, « A Unified Approach to
 Interpreting Model Predictions », *NeurIPS*, 2017 (SHAP) · N. Chawla et al., « SMOTE: Synthetic Minority Over-sampling
-Technique », *JAIR*, 2002.
+Technique », *JAIR*, 2002 · A. Correa Bahnsen, D. Aouada, B. Ottersten, « Example-Dependent Cost-Sensitive Logistic
+Regression for Credit Scoring », *ICMLA*, 2014 · T. Verbraken, C. Bravo, R. Weber, B. Baesens, « Development and
+application of consumer credit scoring models using profit-based classification measures », *EJOR* 238(2), 2014 ·
+G. Petrides, D. Moldovan, L. Coenen, T. Guns, W. Verbeke, « Cost-sensitive learning for profit-driven credit scoring »,
+*Journal of the Operational Research Society* 73(2), 338-350, 2022 (doi:10.1080/01605682.2020.1843975) · J. Xiao et
+al., « Example dependent cost sensitive learning based selective deep ensemble model for customer credit scoring »,
+*Scientific Reports* 15, 6000, 2025 (doi:10.1038/s41598-025-89880-7) · M. Ballegeer, M. Bogaert, D. F. Benoit,
+« Evaluating the stability of model explanations in instance-dependent cost-sensitive credit scoring », *EJOR* 326(3),
+630-640, 2025 (doi:10.1016/j.ejor.2025.05.039).

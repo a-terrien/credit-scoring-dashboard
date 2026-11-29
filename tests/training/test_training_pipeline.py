@@ -57,7 +57,7 @@ def trained(tmp_path_factory):
     config = TrainingConfig(
         train_path=tmp / "train.parquet", new_clients_path=tmp / "new.parquet",
         raw_new_clients_csv=tmp / "application_test.csv", output_dir=tmp / "export",
-        tracking_uri=f"sqlite:///{tmp / 'mlflow.db'}", artifact_root=tmp / "mlartifacts",
+        tracking_uri=f"sqlite:///{tmp / 'mlflow.db'}", artifact_root=tmp / "mlartifacts", index_dir=tmp / "registre",
         models=(DUMMY, "Régression logistique"), max_trials=1, tune_fraction=0.5, oof_folds=3, n_clients=100,
     )
     return config, run_training(config)
@@ -116,3 +116,62 @@ def test_options_de_la_ligne_de_commande():
     assert not args.quick and not args.promote
     args = parse_args(["--quick", "--promote", "--models", "Random Forest", "--max-trials", "2"])
     assert args.quick and args.promote and args.models == ["Random Forest"] and args.max_trials == 2
+
+
+def test_premiere_version_sans_predecesseur(trained):
+    """Version 1 knows it is the first one, and carries its provenance (code and data)."""
+    from mlflow import MlflowClient
+
+    config, result = trained
+    assert result["previous_version"] is None
+    assert result["changes"] == ["première version enregistrée"]
+    mv = MlflowClient(tracking_uri=config.tracking_uri).get_model_version(config.registered_model, "1")
+    assert "première version" in mv.description
+    assert mv.tags["donnees_empreinte"] and mv.tags["git_commit"]
+
+
+def test_deuxieme_version_liste_les_changements(trained):
+    """A new version is numbered after the previous one and lists what changed."""
+    from credit_scoring.training import pipeline
+    from credit_scoring.training.data import load_features, split
+    from credit_scoring.training.models import build_models
+    from credit_scoring.training.versions import main as versions_cli
+
+    config, result = trained
+    pipeline.setup_mlflow(config)
+    data = split(*load_features(config), config)
+    params = {"sampling": "passthrough", "model__class_weight": "balanced", "model__C": 123.0}
+    final = pipeline.fit_final(data, config, build_models(config)["Régression logistique"]["pipe"], params)
+    final["threshold"] = final["metrics"]["seuil"] = 0.99  # different from version 1
+    registry = pipeline.register(data, config, "Régression logistique", params, final)
+
+    assert registry["version"] == "2" and registry["previous_version"] == "1"
+    assert "C : " in " ".join(registry["changes"]) and any(c.startswith("seuil") for c in registry["changes"])
+    history = versions_cli(["--tracking-uri", config.tracking_uri])
+    assert "Plus ancienne : version 1 · plus récente : version 2" in history
+    assert "challenger" in history  # the alias moved to the newest version
+
+
+def test_noms_lisibles_des_versions(trained):
+    """Each version gets a readable name; --annoter also names versions created without one."""
+    from mlflow import MlflowClient
+
+    from credit_scoring.training.versions import main as versions_cli
+
+    config, _ = trained
+    client = MlflowClient(tracking_uri=config.tracking_uri)
+    client.delete_model_version_tag(config.registered_model, "1", "nom")  # like the notebook's versions
+    out = versions_cli(["--tracking-uri", config.tracking_uri, "--annoter"])
+    assert "v1 · Régression logistique · pondération" in out
+    assert client.get_model_version(config.registered_model, "1").tags["nom"].startswith("v1 · ")
+
+
+def test_raccourcis_lisibles_vers_les_versions(trained):
+    """registre/ holds one readable shortcut per version, pointing to MLflow's real folder."""
+    config, _ = trained
+    links = sorted(p for p in config.index_dir.iterdir() if p.is_symlink())
+    assert links and all(p.resolve().is_dir() for p in links)
+    assert (links[0].resolve() / "artifacts" / "MLmodel").exists()  # the real MLflow model folder
+    assert sum("CHALLENGER" in p.name for p in links) == 1  # the alias is on exactly one version
+    assert all("Regression-logistique" in p.name for p in links)  # accents removed, words kept
+    assert "Raccourci" in (config.index_dir / "LISEZMOI.md").read_text(encoding="utf-8")

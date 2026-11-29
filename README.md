@@ -63,7 +63,7 @@ chaque notebook et les kernels Kaggle réutilisés sont décrits dans [notebooks
 │   ├── dashboard/             # dashboard Dash       → README et requirements.txt dédiés
 │   ├── services/              # chargement du modèle, prédictions, SHAP, libellés français
 │   └── training/              # pipeline d'entraînement (comparaison, seuil, MLflow, export)
-├── tests/                     # 69 tests pytest (services, API, dashboard, entraînement)
+├── tests/                     # 76 tests pytest (services, API, dashboard, entraînement, versions)
 ├── .github/workflows/         # intégration continue
 ├── pyproject.toml / poetry.lock   # dépendances (Poetry)
 ├── docker-compose.yml         # API + dashboard en local avec Docker
@@ -143,10 +143,55 @@ poetry run python -m credit_scoring.training --help      # toutes les options
 dans MLflow ; avec `--promote`, la nouvelle version devient **`champion`** et remplace `artifacts/`. Il reste à
 commiter `artifacts/` : la CI vérifie le modèle, puis Render redéploie l’API.
 
+### Versions des modèles
+
+Chaque entraînement crée une **nouvelle version numérotée** du modèle `credit-scoring-model` dans le registre MLflow :
+la version 1 est la plus ancienne, le numéro le plus élevé la plus récente. Le pipeline enregistre pour chaque version
+sa **provenance** (commit Git du code, empreinte SHA-256 des données) et écrit dans sa description **ce qui a changé par
+rapport à la version précédente** : algorithme, hyperparamètres, seuil, scores sur le test, données, code. Les alias
+indiquent le rôle de chaque version : `champion` (servie par l’API) et `challenger` (candidate).
+
+```bash
+poetry run python -m credit_scoring.training.versions             # historique, de la plus ancienne à la plus récente
+poetry run python -m credit_scoring.training.versions --diff 2 3  # changements de la version 2 à la version 3
+poetry run python -m credit_scoring.training.versions --annoter   # nom lisible + changements sur les anciennes versions
+poetry run python -m credit_scoring.training.versions --index     # raccourcis lisibles dans registre/
+```
+
+MLflow range les fichiers de chaque version sous un identifiant aléatoire (`mlartifacts/models/m-0feb76…`), que la
+base utilise pour les retrouver : ces dossiers ne doivent pas être renommés. Le dossier **`registre/`** (non versionné,
+recréé à chaque entraînement) contient des raccourcis aux noms lisibles et un tableau `LISEZMOI.md` :
+
+```
+registre/
+├── v3_CHAMPION_HistGradientBoosting_ponderation_seuil-0.50  →  mlartifacts/models/m-afd7b2…
+├── v2_HistGradientBoosting_SMOTE_seuil-0.09                 →  mlartifacts/models/m-ffeec5…
+└── v1_HistGradientBoosting_ponderation_seuil-0.50           →  mlartifacts/models/m-0feb76…
+```
+
+```
+Version  Créée le          Alias      Modèle                 Seuil    Coût     AUC
+      1  2026-11-25 20:53  —          HistGradientBoosting   0.500   0.493   0.785
+      2  2026-11-25 21:56  —          HistGradientBoosting   0.090   0.493   0.784
+      3  2026-11-25 22:49  champion   HistGradientBoosting   0.500   0.493   0.785
+
+Version 3 :
+  - desequilibre : SMOTE → Pondération des classes
+  - seuil : 0.090 → 0.500
+  - coût métier test : 0.4925 → 0.4930 (+0.0005, moins bien)
+  - AUC test : 0.7841 → 0.7855 (+0.0014, mieux)
+  - rappel des défauts : 0.6862 → 0.6902 (+0.0040, mieux)
+```
+
+La version 3 a un coût test très légèrement supérieur à la version 2 (+0,0005), un écart bien inférieur à l’erreur
+standard : c’est la règle 1-SE qui a fait préférer la pondération, plus simple.
+
+Le fichier `artifacts/model_metadata.json` reprend la version servie, la version précédente et la liste des changements.
+
 ### Tests et qualité du code
 
 ```bash
-pytest          # 69 tests (dont 15 pour le pipeline d'entraînement, sur des données synthétiques)
+pytest          # 76 tests (dont 22 pour le pipeline d'entraînement et les versions, sur des données synthétiques)
 flake8 src tests
 ```
 
