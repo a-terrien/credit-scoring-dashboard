@@ -30,6 +30,8 @@ packages = [{ include = "credit_scoring", from = "src" }]
 pytest = "*"
 httpx = "*"
 flake8 = "*"
+imbalanced-learn = "^0.14.2"
+mlflow = "^3.18.0"
 
 [tool.poetry.group.notebooks]
 optional = true
