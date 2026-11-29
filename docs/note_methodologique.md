@@ -3,9 +3,11 @@ Brouillon de la note méthodologique (7 pages maximum).
 Les chiffres sont ceux du notebook 09 (version 3 du modèle dans le registre MLflow, alias champion) et du notebook 10. Figures : docs/figures/ (extraites des notebooks) et docs/captures/.
 -->
 
-# Note méthodologique – Modèle de scoring crédit « Prêt à dépenser »
+![Logo Prêt à dépenser](figures/logo_pret_a_depenser.png){.logo width=2.4cm}
 
-*Audrey Terrien — décembre 2026 — projet OpenClassrooms « Implémentez un modèle de scoring »*
+# Note méthodologique<br>Modèle de scoring crédit « Prêt à dépenser »
+
+*Audrey Terrien, décembre 2026, projet OpenClassrooms « Implémentez un modèle de scoring »*
 
 **Objectif :** prédire la probabilité qu'un client ne rembourse pas son crédit, et en déduire une décision
 (crédit accordé ou refusé) **explicable** au client par le chargé de relation.
@@ -45,7 +47,11 @@ postérieure à la décision n'entre dans le modèle.
   client est prédit par un modèle qui ne l'a pas vu, sans toucher au test.
 - **Modèle final** réentraîné sur les 246 005 clients d'entraînement.
 
-### 1.3 Choix des algorithmes
+```{=openxml}
+<w:p><w:r><w:br w:type="page"/></w:r></w:p>
+```
+
+### 1.3 Choix des algorithmes {.saut-page}
 
 Progression du plus simple au plus complexe :
 
@@ -67,8 +73,8 @@ d'entraînement). Le modèle final est enregistré dans le **registre de modèle
 **Pipeline d'entraînement reproductible :** les étapes du notebook 09 sont aussi disponibles sous forme de modules
 Python (`src/credit_scoring/training/`), relancés en une commande (`python -m credit_scoring.training`) avec les
 mêmes réglages. La nouvelle version est enregistrée avec l'alias `challenger` ; elle ne devient `champion`, et ne
-remplace le modèle de l'API, qu'après comparaison (option `--promote`). Quinze tests exécutent ce pipeline de bout en
-bout, sur des données synthétiques, à chaque pull request.
+remplace le modèle de l'API, qu'après comparaison (option `--promote`). Vingt-deux tests le vérifient à chaque pull
+request, dont neuf qui l'exécutent de bout en bout sur des données synthétiques.
 
 ![Registre MLflow : versions 1 à 3 du modèle, seuils et alias champion](captures/mlflow_registre_recadre.png)
 
@@ -144,7 +150,11 @@ pour tous les seuils de 0,01 à 0,99, et on garde le seuil qui le minimise :
 
 *À gauche : coût métier selon le seuil, minimal à 0,50 sur les prédictions hors-pli (trait plein) comme sur le test (pointillés). Au centre : courbe ROC (AUC 0,785). À droite : matrice de confusion au seuil de 0,50.*
 
-### 3.3 Métriques d'évaluation
+```{=openxml}
+<w:p><w:r><w:br w:type="page"/></w:r></w:p>
+```
+
+### 3.3 Métriques d'évaluation {.saut-page}
 
 - **Critère principal : le coût métier** (au seuil choisi).
 - **Suivies pour contrôle :** l'**AUC** (capacité à classer les clients du plus risqué au moins risqué,
@@ -194,7 +204,11 @@ d'une variable mesure de combien elle déplace le score par rapport au client mo
 un test automatisé** : *valeur de base + somme des valeurs SHAP = score du client*. L'explication est donc exacte, et
 non une approximation.
 
-### 5.1 Interprétabilité globale
+```{=openxml}
+<w:p><w:r><w:br w:type="page"/></w:r></w:p>
+```
+
+### 5.1 Interprétabilité globale {.saut-page}
 
 Importance d'une variable = moyenne des |valeurs SHAP| sur les clients.
 
@@ -318,16 +332,19 @@ des nouveaux clients. Actions proposées en production :
 4. en cas de dégradation, **réentraîner** avec le pipeline sur des données récentes : la nouvelle version arrive
    en `challenger`, et n'est promue `champion` que si elle fait mieux que la version en production.
 
-**Références.** L. Breiman, J. Friedman, R. Olshen, C. Stone, *Classification and Regression Trees*, Wadsworth, 1984
-(règle de l'erreur standard) · T. Hastie, R. Tibshirani, J. Friedman, *The Elements of Statistical Learning*, 2e éd.,
-Springer, 2009, section 7.10 (validation croisée, règle 1-SE) · S. Lundberg, S.-I. Lee, « A Unified Approach to
-Interpreting Model Predictions », *NeurIPS*, 2017 (SHAP) · N. Chawla et al., « SMOTE: Synthetic Minority Over-sampling
-Technique », *JAIR*, 2002 · A. Correa Bahnsen, D. Aouada, B. Ottersten, « Example-Dependent Cost-Sensitive Logistic
-Regression for Credit Scoring », *ICMLA*, 2014 · T. Verbraken, C. Bravo, R. Weber, B. Baesens, « Development and
-application of consumer credit scoring models using profit-based classification measures », *EJOR* 238(2), 2014 ·
-G. Petrides, D. Moldovan, L. Coenen, T. Guns, W. Verbeke, « Cost-sensitive learning for profit-driven credit scoring »,
-*Journal of the Operational Research Society* 73(2), 338-350, 2022 (doi:10.1080/01605682.2020.1843975) · J. Xiao et
-al., « Example dependent cost sensitive learning based selective deep ensemble model for customer credit scoring »,
-*Scientific Reports* 15, 6000, 2025 (doi:10.1038/s41598-025-89880-7) · M. Ballegeer, M. Bogaert, D. F. Benoit,
-« Evaluating the stability of model explanations in instance-dependent cost-sensitive credit scoring », *EJOR* 326(3),
-630-640, 2025 (doi:10.1016/j.ejor.2025.05.039).
+### Références {.refs-titre}
+
+::: refs
+**Validation et choix du modèle (partie 2.3)**
+
+1. L. Breiman, J. Friedman, R. Olshen, C. Stone. *Classification and Regression Trees*. Wadsworth, 1984 (règle de l'erreur standard).
+2. T. Hastie, R. Tibshirani, J. Friedman. *The Elements of Statistical Learning*, 2^e^ éd. Springer, 2009, § 7.10 (validation croisée, règle 1-SE).
+
+**Coûts dépendant de l'exemple (état de l'art, partie 6)**
+
+3. A. Correa Bahnsen, D. Aouada, B. Ottersten. « Example-Dependent Cost-Sensitive Logistic Regression for Credit Scoring ». *ICMLA*, 2014.
+4. T. Verbraken, C. Bravo, R. Weber, B. Baesens. « Development and application of consumer credit scoring models using profit-based classification measures ». *EJOR*, 238(2), 2014.
+5. G. Petrides, D. Moldovan, L. Coenen, T. Guns, W. Verbeke. « Cost-sensitive learning for profit-driven credit scoring ». *Journal of the Operational Research Society*, 73(2), 338-350, 2022. doi:10.1080/01605682.2020.1843975
+6. J. Xiao et al. « Example dependent cost sensitive learning based selective deep ensemble model for customer credit scoring ». *Scientific Reports*, 15, 6000, 2025. doi:10.1038/s41598-025-89880-7
+7. M. Ballegeer, M. Bogaert, D. F. Benoit. « Evaluating the stability of model explanations in instance-dependent cost-sensitive credit scoring ». *EJOR*, 326(3), 630-640, 2025. doi:10.1016/j.ejor.2025.05.039
+:::
