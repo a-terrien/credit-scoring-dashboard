@@ -30,7 +30,6 @@ from credit_scoring.services.labels import feature_label
 # <project root>/artifacts (this file is src/credit_scoring/services/model.py)
 DEFAULT_ARTIFACTS_DIR = Path(__file__).resolve().parents[3] / "artifacts"
 N_SIMILAR = 50  # size of the "similar clients" comparison group
-SIMILARITY_COLUMNS = ["age", "revenu_annuel", "montant_credit", "type_contrat"]
 
 
 def _clean(value):

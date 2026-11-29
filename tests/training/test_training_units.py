@@ -98,3 +98,36 @@ def test_sans_promotion_le_modele_de_l_api_n_est_pas_touche():
     promoted = TrainingConfig(promote=True)
     assert promoted.alias == "champion"
     assert promoted.resolved_output_dir == PROJECT_ROOT / "artifacts"
+
+
+def version(n, model="HistGradientBoosting", threshold=0.5, cost=0.493, auc=0.785, **hyper):
+    """Minimal description of a registered version, as built by versions.version_info."""
+    return {"version": n, "model": model, "hyperparameters": {"desequilibre": "Pondération des classes", **hyper},
+            "threshold": threshold, "n_train": "246005", "git_commit": None, "data_fingerprint": None,
+            "metrics": {"test_cout_metier": cost, "test_auc": auc, "test_rappel_defauts": 0.69}}
+
+
+def test_premiere_version():
+    """The first version of a model has no predecessor."""
+    from credit_scoring.training.versions import diff_versions
+
+    assert diff_versions(None, version(1)) == ["première version enregistrée"]
+
+
+def test_changements_entre_deux_versions():
+    """Changed settings, threshold and metrics are listed (MLflow stores parameters as text)."""
+    from credit_scoring.training.versions import diff_versions
+
+    old = version(2, threshold=0.09, cost=0.493, learning_rate="0.05")
+    new = version(3, threshold=0.5, cost=0.480, learning_rate="0.1")
+    changes = diff_versions(old, new)
+    assert "learning_rate : 0.05 → 0.1" in changes
+    assert "seuil : 0.090 → 0.500" in changes
+    assert any(c.startswith("coût métier test : 0.4930 → 0.4800") and "mieux" in c for c in changes)
+
+
+def test_reentrainement_a_l_identique():
+    """Same settings and results: the comparison says so explicitly."""
+    from credit_scoring.training.versions import diff_versions
+
+    assert "aucun changement" in diff_versions(version(1), version(2))[0]

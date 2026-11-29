@@ -32,6 +32,8 @@ class TrainingConfig:
     artifact_root: Path = PROJECT_ROOT / "mlartifacts"
     experiment: str = "credit-scoring"
     registered_model: str = "credit-scoring-model"
+    # Readable shortcuts to the version folders (None = do not build them)
+    index_dir: Path | None = PROJECT_ROOT / "registre"
 
     # ---- method
     random_state: int = 42

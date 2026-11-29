@@ -8,7 +8,8 @@ Steps (each one is logged in MLflow):
 3. refine the hyperparameters of the best algorithm;
 4. choose the decision threshold on out-of-fold predictions (never on the test set),
    fit the final model on the whole training set and evaluate it once on the test set;
-5. register the model in the MLflow registry (alias "challenger", or "champion" with ``promote``);
+5. register the model in the MLflow registry as a new numbered version (alias "challenger", or
+   "champion" with ``promote``), with its provenance and the changes from the previous version;
 6. reload it from the registry and export it, with a client sample, for the API.
 """
 from __future__ import annotations
@@ -26,7 +27,7 @@ from sklearn.metrics import accuracy_score, confusion_matrix, roc_auc_score
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_val_predict
 from sklearn.pipeline import Pipeline as SkPipeline
 
-from credit_scoring.training import export
+from credit_scoring.training import export, versions
 from credit_scoring.training.config import TrainingConfig
 from credit_scoring.training.data import Datasets, leakage_report, load_features, split
 from credit_scoring.training.metrics import FN_COST, FP_COST, SCORING, THRESHOLDS, best_threshold, cost_curve
@@ -252,15 +253,34 @@ def register(data: Datasets, config: TrainingConfig, best_name: str, params: dic
         signature = infer_signature(sample, model.predict_proba(sample)[:, 1])
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")  # MLflow warns about optional features (pip requirements...)
-            info = mlflow.sklearn.log_model(model, name="model", signature=signature,
+            # Readable name of the logged model (MLflow still stores it under an internal id m-...)
+            slug = f"{best_name}-{readable_params(params)['desequilibre']}".lower().replace(" ", "-")
+            info = mlflow.sklearn.log_model(model, name=f"credit-scoring-{slug}", signature=signature,
                                             input_example=data.X_test.head(3),
                                             registered_model_name=config.registered_model,
                                             skops_trusted_types=SKOPS_TRUSTED_TYPES)
     version = info.registered_model_version
     client = MlflowClient()
-    client.set_registered_model_alias(config.registered_model, config.alias, version)
-    client.set_model_version_tag(config.registered_model, version, "seuil", f"{final['threshold']:.2f}")
-    return {"version": str(version), "run_id": run.info.run_id}
+    name = config.registered_model
+    client.set_registered_model_alias(name, config.alias, version)
+    # Provenance: which code and which data produced this version
+    tags = {"seuil": f"{final['threshold']:.2f}", "git_commit": versions.git_commit(),
+            "donnees_empreinte": versions.file_fingerprint(Path(config.train_path)), "origine": "pipeline"}
+    for key, value in tags.items():
+        client.set_model_version_tag(name, version, key, value)
+
+    # What changed compared with the previous version (the highest number below this one)
+    new = versions.version_info(client, name, version)
+    older = [v for v in versions.list_versions(client, name) if v["version"] < int(version)]
+    previous = older[-1] if older else None
+    changes = versions.diff_versions(previous, new)
+    client.update_model_version(name, version, description=versions.describe(new, previous))
+    client.set_model_version_tag(name, version, "nom", versions.version_label(new))
+    if config.index_dir is not None:  # readable shortcuts in registre/ (aliases may have moved)
+        versions.build_index(client, name, Path(config.index_dir))
+    return {"version": str(version), "run_id": run.info.run_id, "changes": changes,
+            "previous_version": str(previous["version"]) if previous else None,
+            "git_commit": tags["git_commit"], "data_fingerprint": tags["donnees_empreinte"]}
 
 
 # ----------------------------------------------------------------------------- orchestration
@@ -301,7 +321,9 @@ def run_training(config: TrainingConfig | None = None) -> dict:
 
     log(f"5/6 Registre MLflow : {config.registered_model}, alias « {config.alias} »")
     registry = register(data, config, best_name, params, final)
-    log(f"  version {registry['version']}")
+    log(f"  version {registry['version']} (précédente : {registry['previous_version'] or 'aucune'})")
+    for change in registry["changes"]:
+        log(f"    - {change}")
 
     output_dir = config.resolved_output_dir
     log(f"6/6 Export pour l'API : {output_dir}")
@@ -320,7 +342,9 @@ def run_training(config: TrainingConfig | None = None) -> dict:
                          "recall_defaults": float(business["Rappel des défauts"])},
         "trained_on": f"{len(data.X_train)} clients ({1 - config.test_size:.0%} de application_train)",
         "mlflow": {"registered_model": config.registered_model, "version": registry["version"],
-                   "alias": config.alias, "run_id": registry["run_id"]},
+                   "alias": config.alias, "run_id": registry["run_id"],
+                   "previous_version": registry["previous_version"], "changes": registry["changes"],
+                   "git_commit": registry["git_commit"], "data_fingerprint": registry["data_fingerprint"]},
     }, output_dir)
     n_clients = 0
     if new_clients is not None and config.raw_new_clients_csv:
@@ -330,4 +354,5 @@ def run_training(config: TrainingConfig | None = None) -> dict:
 
     return {"best_name": best_name, "params": readable_params(params), "threshold": final["threshold"],
             "metrics": m, "comparison": comparison, "imbalance": imbalance, "version": registry["version"],
-            "alias": config.alias, "output_dir": output_dir, "n_clients": n_clients, "leakage": leakage}
+            "alias": config.alias, "output_dir": output_dir, "n_clients": n_clients, "leakage": leakage,
+            "previous_version": registry["previous_version"], "changes": registry["changes"]}
